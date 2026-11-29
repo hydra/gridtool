@@ -76,6 +76,7 @@ crash-no-report = No se pudo guardar un informe de error.
 
 column-color = Color
 column-area = Área
+column-perimeter = Perímetro
 column-units = Unidades
 column-kind = Tipo
 column-distance = Distancia

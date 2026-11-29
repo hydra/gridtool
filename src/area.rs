@@ -87,6 +87,21 @@ impl Area {
         Ok(scale.unit.convert_area(area, self.unit))
     }
 
+    /// Real-world length of the outline in [`Self::unit`]: the sum of its edges, including
+    /// the one from the last point back to the first, using the calibrated X and Y scales.
+    pub fn perimeter(&self, calibration: &Calibration) -> Result<f64, ScaleError> {
+        let scale = calibration.scale()?;
+        let closing = self.points.last().zip(self.points.first());
+        let length: f64 = self
+            .points
+            .windows(2)
+            .map(|pair| (pair[0], pair[1]))
+            .chain(closing.map(|(&last, &first)| (last, first)))
+            .map(|(from, to)| scale.length(from, to))
+            .sum();
+        Ok(scale.unit.convert(length, self.unit))
+    }
+
     /// The smallest axis-aligned box containing every point.
     pub fn bounds(&self) -> Bounds {
         Bounds::enclosing(self.points.iter().copied()).expect("an area has points")
@@ -224,6 +239,23 @@ mod tests {
         assert!((centimetres - 400.0).abs() < 1e-9, "{centimetres}");
         let metres = rectangle(LengthUnit::Metre).area(&calibrated()).unwrap();
         assert!((metres - 0.04).abs() < 1e-12, "{metres}");
+    }
+
+    #[test]
+    fn perimeter_runs_round_every_edge_with_both_axis_scales_and_the_unit() {
+        // 20 cm across and 20 cm down, twice each.
+        let centimetres = rectangle(LengthUnit::Centimetre)
+            .perimeter(&calibrated())
+            .unwrap();
+        assert!((centimetres - 80.0).abs() < 1e-9, "{centimetres}");
+        let metres = rectangle(LengthUnit::Metre)
+            .perimeter(&calibrated())
+            .unwrap();
+        assert!((metres - 0.8).abs() < 1e-12, "{metres}");
+        assert_eq!(
+            rectangle(LengthUnit::Metre).perimeter(&Calibration::default()),
+            Err(ScaleError::MissingPoints)
+        );
     }
 
     #[test]

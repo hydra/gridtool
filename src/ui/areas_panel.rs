@@ -1,5 +1,6 @@
 //! The Areas table: the document's point-based areas and then its circles, each in document
-//! order, with what kind of area each is, its area, its units and colour, and a delete button.
+//! order, with what kind of area each is, its area and perimeter, its units and colour, and a
+//! delete button.
 //! The active object's row is selected, and clicking a row makes its object active.
 
 use eframe::egui;
@@ -21,12 +22,13 @@ use super::selection::Selection;
 use super::table_rows::{TableOutput, TableRows, row_color};
 use super::unit_picker;
 
-fn column_headers() -> [String; 6] {
+fn column_headers() -> [String; 7] {
     [
         "#".to_owned(),
         tr!("column-color"),
         tr!("column-kind"),
         tr!("column-area"),
+        tr!("column-perimeter"),
         tr!("column-units"),
         String::new(),
     ]
@@ -134,6 +136,8 @@ struct AreaRow {
     kind: Kind,
     color: gridtool::color::Rgb,
     value: Result<f64, ScaleError>,
+    /// In `unit`.
+    perimeter: Result<f64, ScaleError>,
     unit: LengthUnit,
 }
 
@@ -144,6 +148,7 @@ impl AreaRow {
             kind: Kind::Points(index),
             color: area.line().color,
             value: area.area(document.calibration()),
+            perimeter: area.perimeter(document.calibration()),
             unit: area.unit(),
         }
     }
@@ -154,6 +159,7 @@ impl AreaRow {
             kind: Kind::Circle(index),
             color: circle.line().color,
             value: circle.area(document.calibration()),
+            perimeter: circle.perimeter(document.calibration()),
             unit: circle.unit(),
         }
     }
@@ -200,13 +206,15 @@ fn row(ui: &mut egui::Ui, area_row: &AreaRow) -> Option<Action> {
 
     ui.label(kind.name());
 
-    match &area_row.value {
-        Ok(value) => {
-            ui.label(format_length(*value));
-        }
-        Err(reason) => {
-            ui.weak("—")
-                .on_hover_text(tr!("scale-problem", { reason: reason }));
+    for measured in [&area_row.value, &area_row.perimeter] {
+        match measured {
+            Ok(value) => {
+                ui.label(format_length(*value));
+            }
+            Err(reason) => {
+                ui.weak("—")
+                    .on_hover_text(tr!("scale-problem", { reason: reason }));
+            }
         }
     }
 
@@ -317,6 +325,7 @@ mod tests {
     #[test]
     fn the_kind_column_says_how_the_area_was_made() {
         assert_eq!(column_headers()[2], "Kind");
+        assert_eq!(column_headers()[4], "Perimeter");
         assert_eq!(Kind::Points(0).name(), "Points");
         assert_eq!(Kind::Circle(0).name(), "Circle");
     }

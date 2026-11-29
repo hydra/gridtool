@@ -80,6 +80,15 @@ reflects the current calibration:
 4. Convert to the area's unit squared:
    `value_in_target = value × (metresPer(source) / metresPer(target))²` (`MEAS-4`).
 
+**AREA-7a — Calculated perimeter.** An area's perimeter is derived, never stored, in the same
+way:
+1. Get the scale as in `AREA-7`. If it is unavailable, the perimeter is unavailable, for the
+   same reason.
+2. Add up the real-world length of every edge of the outline, including the one from the last
+   point back to the first, each measured as a measurement's distance is (`MEAS-3`). The result
+   is in the calibration unit.
+3. Convert it to the area's unit (`MEAS-4`).
+
 **AREA-8 — Centre.** An area's centre is the centroid (centre of mass) of the enclosed
 area. If the outline encloses no area, it is the centre of the bounding box (`OBJ-2`). The
 centre is where the label is drawn (`AREA-9`), and where the view pans to when the area is
@@ -138,11 +147,12 @@ followed by one row per area in list order (`AREA-6`), then one row per circle i
 | "`Color`" | A colour swatch, 28 × 14 px, filled with the area's line colour, with the tooltip "`Choose the line colour of this area`" (`AREA-13`) |
 | "`Kind`" | How the area was made: "`Points`" for an area outlined through placed points, "`Circle`" for a circle (`CIRCLE-12`) |
 | "`Area`" | The calculated area (`AREA-7`), formatted by `FMT-7` and without a unit, or a weak "`—`" if unavailable. Hovering the "`—`" shows "`Scale: <reason>`" (`SCALE-18`) |
+| "`Perimeter`" | The calculated perimeter (`AREA-7a`), in the length unit whose square the area is in (cm for cm², m for m²), formatted and shown as the area is |
 | "`Units`" | A drop-down of area units, "`cm²`" and "`m²`", 50 px wide, with the tooltip "`Units of this area`" (`AREA-13`) |
 | (blank) | A delete button with a trash-can icon (`delete`, `SHELL-6`) at the inline icon size, and the tooltip "`Delete area`" (`AREA-14`) |
 
 While an area's points or resize handles are dragged (`OBJ-9`, `OBJ-15`), its row shows
-the live area.
+the live area and perimeter.
 
 The row of the active area or circle is selected, and clicking a row makes its object active
 (`OBJ-6a`).
@@ -195,6 +205,8 @@ follow the calibration unit until the user picks one here.
   - With sx = 0.5 and sy = 0.25 cm/px, the 40 × 80 px rectangle from (10, 20) is 400 cm²,
     or 0.04 m².
   - The area is unavailable without a scale (reason: missing points).
+- Perimeter (`AREA-7a`): with sx = 0.5 and sy = 0.25 cm/px, the 40 × 80 px rectangle from
+  (10, 20) has a perimeter of 80 cm, or 0.8 m. It is unavailable without a scale.
   - The shoelace area is the same for either winding: a 4 × 3 rectangle is 12 px², and
     an L shape (a 20 × 20 square less a 10 × 10 corner) is 300 px².
   - 1.5 m² = 15 000 cm², and 20 000 cm² = 2 m².

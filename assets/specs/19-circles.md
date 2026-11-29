@@ -67,6 +67,11 @@ never stored, so they always reflect the current calibration:
 3. **Radius** = `r · √(sx · sy)`, converted from the calibration unit to the circle's unit
    (`MEAS-4`): the radius of a real-world circle of the same area. With equal X and Y scales
    it is simply the radius.
+4. **Perimeter**: the length of the edge, converted from the calibration unit to the circle's
+   unit (`MEAS-4`). With different X and Y scales the circle is an ellipse in the real world,
+   with semi-axes `a = r · sx` and `b = r · sy`, and its perimeter is given by Ramanujan's
+   second approximation: `π (a + b) (1 + 3h / (10 + √(4 − 3h)))`, where
+   `h = ((a − b) / (a + b))²`. With equal scales this is exactly `2πr` in real-world units.
 
 **CIRCLE-8 — Centre, rim point and outline.**
 - The circle's **centre** is where its label is drawn (`CIRCLE-9`), and where the view pans to
@@ -119,7 +124,8 @@ the point-based areas, in list order (`CIRCLE-6`). Its cells are as for an area'
 - "`Kind`": "`Circle`"
 - "`Color`": the tooltip "`Choose the line colour of this circle`"; a different colour
   commits one **Set style** action for the circle
-- "`Area`": the calculated area (`CIRCLE-7`), live while the circle is dragged
+- "`Area`" and "`Perimeter`": the calculated area and perimeter (`CIRCLE-7`), live while the
+  circle is dragged
 - "`Units`": the tooltip "`Units of this circle`"; a different unit commits one **Set circle
   unit** action
 - the delete button: the tooltip "`Delete circle`"; it commits one **Delete circle** action
@@ -188,7 +194,9 @@ each follow the calibration unit until the user picks one here.
 - Calculation (`CIRCLE-7`):
   - With sx = 0.5 and sy = 0.25 cm/px, a circle of radius 40 px has an area of 200π cm², or
     0.02π m², and a radius of √200 cm.
-  - The area and radius are unavailable without a scale (reason: missing points).
+  - That circle's perimeter is 96.884 cm (semi-axes 20 cm and 10 cm). With 0.5 cm/px on both
+    axes, a circle of radius 40 px has a perimeter of exactly 40π cm.
+  - The area, radius and perimeter are unavailable without a scale (reason: missing points).
 - A circle needs a finite radius greater than 0. A new circle is Thick and orange, with a
   Solid fill at 25 % and no colour of its own.
 - Bounds and rim (`CIRCLE-8`): radius 10 about (100, 100) has the bounding box (90, 90) to

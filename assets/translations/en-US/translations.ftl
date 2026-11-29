@@ -76,6 +76,7 @@ crash-no-report = A crash report could not be saved.
 
 column-color = Color
 column-area = Area
+column-perimeter = Perimeter
 column-units = Units
 column-kind = Kind
 column-distance = Distance

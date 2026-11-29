@@ -103,6 +103,19 @@ impl Circle {
         Ok(scale.unit.convert_area(area, self.unit))
     }
 
+    /// Real-world length of the edge in [`Self::unit`]. With different X and Y scales the
+    /// circle is an ellipse in the real world, with semi-axes `r·sx` and `r·sy`, whose
+    /// perimeter is given by Ramanujan's second approximation; with equal scales it is
+    /// exactly 2πr.
+    pub fn perimeter(&self, calibration: &Calibration) -> Result<f64, ScaleError> {
+        let scale = calibration.scale()?;
+        let a = self.radius * scale.x_per_pixel.abs();
+        let b = self.radius * scale.y_per_pixel.abs();
+        let h = ((a - b) / (a + b)).powi(2);
+        let length = PI * (a + b) * (1.0 + 3.0 * h / (10.0 + (4.0 - 3.0 * h).sqrt()));
+        Ok(scale.unit.convert(length, self.unit))
+    }
+
     /// Real-world radius in [`Self::unit`]: the radius of a circle with the same real-world
     /// area, so with different X and Y scales it is the radius times their geometric mean.
     pub fn radius_length(&self, calibration: &Calibration) -> Result<f64, ScaleError> {
@@ -306,9 +319,46 @@ mod tests {
     }
 
     #[test]
+    fn perimeter_is_that_of_the_real_world_ellipse() {
+        // Semi-axes of 20 cm and 10 cm: Ramanujan gives 96.884… cm.
+        let centimetres = circle(40.0, LengthUnit::Centimetre)
+            .perimeter(&calibrated())
+            .unwrap();
+        assert!((centimetres - 96.88448).abs() < 1e-4, "{centimetres}");
+        let metres = circle(40.0, LengthUnit::Metre)
+            .perimeter(&calibrated())
+            .unwrap();
+        assert!((metres - 0.9688448).abs() < 1e-6, "{metres}");
+    }
+
+    #[test]
+    fn with_equal_scales_the_perimeter_is_two_pi_r() {
+        let mut document = Document::new(500, 500);
+        let points = ScalePoints::new(
+            CalibrationMethod::TwoPoint,
+            vec![Point::new(0.0, 0.0), Point::new(100.0, 0.0)],
+        )
+        .unwrap();
+        Action::SetScalePoints(points).apply(&mut document).unwrap();
+        Action::SetDistance {
+            line: Line::A,
+            distance: Some(50.0),
+        }
+        .apply(&mut document)
+        .unwrap();
+
+        // 0.5 cm/px: radius 40 px is 20 cm.
+        let perimeter = circle(40.0, LengthUnit::Centimetre)
+            .perimeter(document.calibration())
+            .unwrap();
+        assert_near(perimeter, 40.0 * PI);
+    }
+
+    #[test]
     fn measurements_are_unavailable_without_a_scale() {
         let circle = circle(10.0, LengthUnit::Metre);
         let none = Calibration::default();
+        assert_eq!(circle.perimeter(&none), Err(ScaleError::MissingPoints));
         assert_eq!(circle.area(&none), Err(ScaleError::MissingPoints));
         assert_eq!(circle.radius_length(&none), Err(ScaleError::MissingPoints));
     }
