@@ -7,6 +7,8 @@ pub mod app_style;
 mod area_tool;
 pub mod areas_panel;
 pub mod canvas;
+mod circle_bar;
+mod circle_tool;
 mod color;
 mod color_swatch;
 mod commit_field;

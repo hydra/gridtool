@@ -21,6 +21,8 @@ completely, so loading it re-creates the exact document state (`DOC-1`).
   line style, colour and opacity, and fill style, colour, spacing, unit, angle and opacity
 - every route (`ROUTE-6`), in list order, with its object id, points, unit, and line style,
   colour and opacity
+- every circle (`CIRCLE-6`), in list order, with its object id, centre, radius, unit, line
+  style, colour and opacity, and fill style, colour, spacing, unit, angle and opacity
 - the object id counter (`OBJ-1`), so ids are never reused after loading
 
 **FILE-2 — Not saved.** These are **not** saved:
@@ -127,25 +129,35 @@ to version 7 unchanged. A file of version 6 or earlier with a `TwoPoint` method 
 A version 7 file, and so every earlier one, is migrated to version 8 with a rotation of 0, as
 those versions were always shown unrotated when opened.
 
-**FILE-6h — Version 9 (current).** Version 9 is version 8 with one more field, after `shapes`:
+**FILE-6h — Version 9.** (no longer written; still loaded) Version 9 is version 8 with one more field, after `shapes`:
 - `routes`: the list of routes (`ROUTE-6`), each with `id`, `points` (2 or more), `unit`,
   `line_style`, `line_color` and `line_opacity`, written as for a measurement's line
 
 A version 8 file, and so every earlier one, is migrated to version 9 with no routes, as those
 versions had none.
 
+**FILE-6i — Version 10 (current).** Version 10 is version 9 with one more field, after
+`routes`:
+- `circles`: the list of circles (`CIRCLE-6`), each with `id`, `center`, `radius` (in image
+  pixels), `unit`, `line_style`, `line_color` and `line_opacity`, and `fill_style`,
+  `fill_color`, `fill_spacing`, `fill_unit`, `fill_angle` and `fill_opacity`, written as for an
+  area's line and fill
+
+A version 9 file, and so every earlier one, is migrated to version 10 with no circles, as those
+versions had none.
+
 **FILE-7 — Validation on load.** A loaded description is checked as strictly as actions
 check their inputs (`HIST-2`), so a hand-edited or damaged file cannot produce an invalid
 document. Loading fails when:
 - the size is zero
-- a point (scale point, measurement endpoint, area point, shape point, route point or origin) is
+- a point (scale point, measurement endpoint, area point, shape point, route point, circle centre or origin) is
   outside the document
 - an area has fewer than 3 points, a closed shape fewer than 3, an open shape fewer
   than 2, or a route fewer than 2
 - an open shape has a fill style other than `None`
 - the number of scale points does not match the method
 - the method is `TwoPoint` in a file of version 6 or earlier
-- a distance, cell size or fill spacing is not finite and > 0
+- a distance, cell size, circle radius or fill spacing is not finite and > 0
 - an opacity is outside [0, 1]
 - a fill angle is not from 0 up to but not including 360 or, in a file of version 5 or earlier, 180
 - the view rotation is not from 0 up to but not including 360, or is not a number

@@ -11,6 +11,7 @@ use gridtool::shape::DrawnShape;
 use gridtool::style::{StyleEdit, Styled};
 use gridtool::tr;
 
+use super::circle_bar::CircleBar;
 use super::document_view::DocumentView;
 use super::grid_bar::GridBar;
 use super::new_object_settings::NewObjectSettings;
@@ -35,6 +36,7 @@ pub struct ToolControls {
     rotation_bar: RotationBar,
     scale_bar: ScaleBar,
     grid_bar: GridBar,
+    circle_bar: CircleBar,
     style: StyleControls,
 }
 
@@ -153,6 +155,30 @@ impl ToolControls {
                     ui, id, target, &**stored, &displayed, selection, settings, document,
                 ));
             }
+            ObjectKind::Circle => {
+                let index = document.circle_index(id)?;
+                let stored = &document.circles()[index];
+                ui.strong(tr!("object-circle", { number: index + 1 }));
+                ui.separator();
+                actions.extend(
+                    unit_picker::show_area(
+                        ui,
+                        ("object_unit", id),
+                        stored.unit(),
+                        &tr!("circle-unit-tooltip"),
+                    )
+                    .map(|unit| Action::SetCircleUnit { index, unit }),
+                );
+                ui.separator();
+                let displayed = selection.displayed_circle(id, stored);
+                actions.extend(self.circle_bar.show(ui, document, index, id, &displayed));
+                ui.separator();
+                let target = StyleTarget::Circle(index);
+                let settings = &mut view.circle_tool.settings;
+                actions.extend(self.object_style(
+                    ui, id, target, &**stored, &displayed, selection, settings, document,
+                ));
+            }
             ObjectKind::Shape => {
                 let index = document.shape_index(id)?;
                 let stored = &document.shapes()[index];
@@ -263,6 +289,19 @@ impl ToolControls {
                 }
                 ui.separator();
                 self.new_object_style(ui, "new_route", settings, document);
+                None
+            }
+            ToolMode::Circle => {
+                let settings = &mut view.circle_tool.settings;
+                ui.strong(tr!("new-circle"));
+                ui.separator();
+                let unit = settings.unit(document.calibration().unit());
+                let tooltip = &tr!("new-circle-unit-tooltip");
+                if let Some(unit) = unit_picker::show_area(ui, "new_circle_unit", unit, tooltip) {
+                    settings.set_unit(unit);
+                }
+                ui.separator();
+                self.new_object_style(ui, "new_circle", settings, document);
                 None
             }
             ToolMode::DrawLine => {

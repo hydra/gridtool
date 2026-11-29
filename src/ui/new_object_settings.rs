@@ -3,6 +3,7 @@
 //! undoable. Units follow the calibration's unit until the user chooses one.
 
 use gridtool::area;
+use gridtool::circle;
 use gridtool::measurement;
 use gridtool::route;
 use gridtool::shape;
@@ -48,6 +49,14 @@ impl NewObjectSettings {
         Self::following_calibration(ObjectStyle {
             line: route::DEFAULT_LINE,
             fill: None,
+        })
+    }
+
+    /// The settings a new circle starts from.
+    pub fn for_circles() -> Self {
+        Self::following_calibration(ObjectStyle {
+            line: circle::DEFAULT_LINE,
+            fill: Some(circle::default_fill(LengthUnit::default())),
         })
     }
 

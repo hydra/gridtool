@@ -6,6 +6,7 @@
 //! relative to the document file when the image is in the same folder or below it.
 
 mod v1;
+mod v10;
 mod v2;
 mod v3;
 mod v4;
@@ -33,6 +34,7 @@ pub use v4::DocumentV4;
 pub use v5::DocumentV5;
 pub use v8::DocumentV8;
 pub use v9::DocumentV9;
+pub use v10::DocumentV10;
 
 /// The extension of document files, without the dot.
 pub const EXTENSION: &str = "ron";
@@ -54,12 +56,14 @@ pub enum DocumentFile {
     V8(DocumentV8),
     /// Version 8 with routes.
     V9(DocumentV9),
+    /// Version 9 with circles.
+    V10(DocumentV10),
 }
 
 impl DocumentFile {
     /// Describes `document` in the current format version.
     pub fn describe(document: &Document, image: String) -> Self {
-        Self::V9(DocumentV9::describe(document, image))
+        Self::V10(DocumentV10::describe(document, image))
     }
 
     /// The stored image reference.
@@ -72,6 +76,7 @@ impl DocumentFile {
             Self::V5(file) | Self::V6(file) | Self::V7(file) => &file.image,
             Self::V8(file) => &file.image,
             Self::V9(file) => &file.image,
+            Self::V10(file) => &file.image,
         }
     }
 
@@ -96,6 +101,7 @@ impl DocumentFile {
             Self::V7(file) => file.to_document(),
             Self::V8(file) => file.to_document(),
             Self::V9(file) => file.to_document(),
+            Self::V10(file) => file.to_document(),
         }
     }
 

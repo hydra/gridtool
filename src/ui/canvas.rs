@@ -7,6 +7,7 @@ use eframe::egui::{
 };
 use gridtool::action::Action;
 use gridtool::calibration::{CalibrationMethod, Scale};
+use gridtool::circle::Circle;
 use gridtool::document::Document;
 use gridtool::geometry::{Bounds, BoundsHandle, Point};
 use gridtool::grid::GridSource;
@@ -15,6 +16,7 @@ use gridtool::polygon;
 use gridtool::style::{ObjectStyle, Styled};
 
 use super::area_tool::AreaTool;
+use super::circle_tool::CircleTool;
 use super::color::to_color32;
 use super::document_view::DocumentView;
 use super::format::format_length;
@@ -171,6 +173,9 @@ fn handle_tool(
             ToolMode::Route => {
                 handle_route(ui, response, transform, document, &mut view.route_tool)
             }
+            ToolMode::Circle => {
+                handle_circle(ui, response, transform, document, &mut view.circle_tool)
+            }
             ToolMode::Grid => handle_grid(ui, response, transform, document, view),
             ToolMode::Origin => handle_origin(ui, response, transform, document),
             ToolMode::DrawLine => {
@@ -210,6 +215,7 @@ fn paint(
     paint_grids(painter, transform, document, &view.selection);
     paint_shapes(painter, transform, document, &view.selection);
     paint_areas(painter, transform, document, &view.selection);
+    paint_circles(painter, transform, document, &view.selection);
     paint_routes(painter, transform, document, &view.selection);
     paint_measurements(painter, transform, document, &view.selection);
     match mode {
@@ -227,6 +233,7 @@ fn paint(
         | ToolMode::Measure
         | ToolMode::Area
         | ToolMode::Route
+        | ToolMode::Circle
         | ToolMode::Origin
         | ToolMode::DrawLine => {}
     }
@@ -273,6 +280,15 @@ fn paint(
                 &view.route_tool.outline,
                 false,
                 view.route_tool.settings.style(calibration_unit),
+                response.hover_pos(),
+            );
+        }
+        ToolMode::Circle => {
+            paint_pending_circle(
+                painter,
+                transform,
+                document,
+                &view.circle_tool,
                 response.hover_pos(),
             );
         }
@@ -686,6 +702,26 @@ fn handle_measure(
     None
 }
 
+/// The first click places a circle's centre, inside the document; the second, anywhere,
+/// sets its radius and adds it.
+fn handle_circle(
+    ui: &egui::Ui,
+    response: &Response,
+    transform: DocumentTransform,
+    document: &Document,
+    tool: &mut CircleTool,
+) -> Option<Action> {
+    let gesture = PointGesture::read(ui, response, &[]);
+    gesture.update_cursor(ui, response, false, false, true);
+
+    let point = transform.screen_to_image(gesture.clicked?);
+    tool.click(
+        point,
+        document.contains(point),
+        document.calibration().unit(),
+    )
+}
+
 /// Each click places the next corner of an area. Clicking the first point closes the
 /// outline (once it has three points); clicking the last point removes it.
 fn handle_area(
@@ -1041,6 +1077,111 @@ fn paint_areas(
             color,
         );
     }
+}
+
+/// How many straight edges to draw a circle of `screen_radius` points with: enough that the
+/// edges cannot be seen.
+fn circle_segments(screen_radius: f32) -> usize {
+    ((screen_radius * 0.75) as usize).clamp(32, 256)
+}
+
+/// Draws `circle` in its fill and line styles, with handles at its centre and rim point, and
+/// returns the screen positions of the centre and rim point.
+fn paint_circle(
+    painter: &egui::Painter,
+    transform: DocumentTransform,
+    scale: Option<Scale>,
+    circle: &Circle,
+) -> (Pos2, Pos2) {
+    let center = transform.image_to_screen(circle.center());
+    let rim = transform.image_to_screen(circle.rim());
+    let points = circle.outline_with(circle_segments(center.distance(rim)));
+    let on_screen = to_screen(transform, &points);
+    let line = circle.line();
+    let fill = circle.stored_fill();
+    paint_fill(
+        painter,
+        transform,
+        scale,
+        fill,
+        fill.drawn_color(line.color),
+        &points,
+        &on_screen,
+    );
+    paint_line(painter, line, &on_screen, true);
+    let color = to_color32(line.color);
+    paint_point_handle(painter, center, color);
+    paint_point_handle(painter, rim, color);
+    (center, rim)
+}
+
+/// Draws every circle with its number, area and radius written at its centre, in its line
+/// colour. Without a scale only the number is written.
+fn paint_circles(
+    painter: &egui::Painter,
+    transform: DocumentTransform,
+    document: &Document,
+    selection: &Selection,
+) {
+    let calibration = document.calibration();
+    let scale = calibration.scale().ok();
+    for (index, stored) in document.circles().iter().enumerate() {
+        let circle = selection.displayed_circle(stored.id(), stored);
+        let (center, _) = paint_circle(painter, transform, scale, &circle);
+        let label = match (circle.area(calibration), circle.radius_length(calibration)) {
+            (Ok(area), Ok(radius)) => format!(
+                "{}: {} {} (r {} {})",
+                index + 1,
+                format_length(area),
+                circle.unit().area_symbol(),
+                format_length(radius),
+                circle.unit()
+            ),
+            _ => (index + 1).to_string(),
+        };
+        paint_label(painter, center, label, to_color32(circle.line().color));
+    }
+}
+
+/// Draws the centre of a circle being placed and, while the pointer is over the canvas, the
+/// circle through the pointer with a dashed radius line to it, labelled with the radius, and
+/// the area written at the centre.
+fn paint_pending_circle(
+    painter: &egui::Painter,
+    transform: DocumentTransform,
+    document: &Document,
+    tool: &CircleTool,
+    pointer: Option<Pos2>,
+) {
+    let Some(center) = tool.pending_center() else {
+        return;
+    };
+    let calibration = document.calibration();
+    let unit = calibration.unit();
+    let color = to_color32(tool.settings.style(unit).line.color);
+    let center_on_screen = transform.image_to_screen(center);
+    let preview = pointer.and_then(|pointer| {
+        let circle = tool.preview(transform.screen_to_image(pointer), unit)?;
+        Some((pointer, circle))
+    });
+    if let Some((pointer, circle)) = preview {
+        paint_circle(painter, transform, calibration.scale().ok(), &circle);
+        painter.extend(Shape::dashed_line(
+            &[center_on_screen, pointer],
+            Stroke::new(PENDING_LINE_WIDTH, color),
+            DASH_LENGTH,
+            DASH_GAP,
+        ));
+        if let Ok(radius) = circle.radius_length(calibration) {
+            let text = format!("r {} {}", format_length(radius), circle.unit());
+            paint_line_label(painter, center_on_screen, pointer, text, color);
+        }
+        if let Ok(area) = circle.area(calibration) {
+            let text = format!("{} {}", format_length(area), circle.unit().area_symbol());
+            paint_label(painter, center_on_screen, text, color);
+        }
+    }
+    paint_point_handle(painter, center_on_screen, color);
 }
 
 /// Draws every route as a line through its points in its line style, with a handle at each
@@ -1753,10 +1894,11 @@ mod tests {
     }
 
     /// Modes in which a click starts placing a new object.
-    const PLACING_MODES: [ToolMode; 4] = [
+    const PLACING_MODES: [ToolMode; 5] = [
         ToolMode::Measure,
         ToolMode::Area,
         ToolMode::Route,
+        ToolMode::Circle,
         ToolMode::DrawLine,
     ];
 
@@ -2054,6 +2196,104 @@ mod tests {
 
         assert!(harness.actions.is_empty());
         assert_eq!(harness.view.route_tool.outline.points().len(), 1);
+    }
+
+    /// Radius 20 about (100, 30), drawn on screen about (400, 280).
+    fn test_circle() -> Circle {
+        Circle::new(Point::new(100.0, 30.0), 20.0, LengthUnit::Centimetre).unwrap()
+    }
+
+    impl Harness {
+        /// Adds [`test_circle`] and makes it the active object.
+        fn select_new_circle(&mut self) {
+            Action::AddCircle(test_circle())
+                .apply(&mut self.document)
+                .unwrap();
+            let id = self.document.circles()[0].id();
+            self.view.selection.select(Some(id));
+        }
+
+        /// Where the active circle's `point` (0 the centre, 1 the rim point) is on screen.
+        fn circle_point_on_screen(&self, point: usize) -> Pos2 {
+            let points = self.view.selection.active_points(&self.document);
+            self.transform().image_to_screen(points[point])
+        }
+    }
+
+    #[test]
+    fn clicking_the_centre_then_the_edge_adds_a_circle() {
+        let mut harness = Harness::new(ToolMode::Circle);
+
+        harness.click(Pos2::new(400.0, 280.0));
+        assert!(harness.actions.is_empty());
+        assert_eq!(
+            harness.view.circle_tool.pending_center(),
+            Some(Point::new(100.0, 30.0))
+        );
+        // 12 across and 16 down: 20 from the centre.
+        harness.click(Pos2::new(412.0, 296.0));
+
+        assert_eq!(harness.actions, [Action::AddCircle(test_circle())]);
+        assert_eq!(harness.view.circle_tool.pending_center(), None);
+    }
+
+    #[test]
+    fn the_centre_of_a_circle_must_be_on_the_document() {
+        let mut harness = Harness::new(ToolMode::Circle);
+
+        harness.click(Pos2::new(250.0, 280.0));
+
+        assert_eq!(harness.view.circle_tool.pending_center(), None);
+    }
+
+    #[test]
+    fn dragging_the_rim_point_of_the_active_circle_changes_its_radius() {
+        let mut harness = Harness::new(ToolMode::Pan);
+        harness.select_new_circle();
+        let rim = harness.circle_point_on_screen(1);
+
+        // Straight out from the centre, 45° down to the right.
+        harness.drag(PointerButton::Primary, rim, Vec2::new(10.0, 10.0));
+
+        let [Action::ResizeCircle { index: 0, radius }] = harness.actions[..] else {
+            panic!("expected a resize, got {:?}", harness.actions);
+        };
+        assert!((radius - (20.0 + 200f64.sqrt())).abs() < 1e-3, "{radius}");
+    }
+
+    #[test]
+    fn dragging_the_centre_of_the_active_circle_moves_it() {
+        let mut harness = Harness::new(ToolMode::Circle);
+        harness.select_new_circle();
+        let center = harness.circle_point_on_screen(0);
+
+        harness.drag(PointerButton::Primary, center, Vec2::new(10.0, 5.0));
+
+        assert_eq!(
+            harness.actions,
+            [Action::MoveCircle {
+                index: 0,
+                center: Point::new(110.0, 35.0),
+            }]
+        );
+    }
+
+    #[test]
+    fn the_active_circles_box_handles_change_its_radius_about_its_centre() {
+        let mut harness = Harness::new(ToolMode::Pan);
+        harness.select_new_circle();
+        // The right edge of the box (x = 120), pushed out by the padding, level with the centre.
+        let right_handle = Pos2::new(420.0 + SELECTION_PADDING, 280.0);
+
+        harness.drag(PointerButton::Primary, right_handle, Vec2::new(10.0, 0.0));
+
+        assert_eq!(
+            harness.actions,
+            [Action::ResizeCircle {
+                index: 0,
+                radius: 30.0,
+            }]
+        );
     }
 
     #[test]

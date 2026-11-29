@@ -6,6 +6,7 @@ use gridtool::object::ObjectId;
 use gridtool::units::LengthUnit;
 
 use super::area_tool::AreaTool;
+use super::circle_tool::CircleTool;
 use super::grid_tool::GridTool;
 use super::image_textures::ImageTextures;
 use super::line_tool::LineTool;
@@ -33,6 +34,7 @@ pub struct DocumentView {
     pub grid_tool: GridTool,
     pub line_tool: LineTool,
     pub route_tool: RouteTool,
+    pub circle_tool: CircleTool,
     pub is_dragging_rotate_handle: bool,
     /// The view rotation field has a rotation typed in that is not yet committed.
     pub is_editing_rotation: bool,
@@ -59,6 +61,7 @@ impl DocumentView {
             grid_tool: GridTool::default(),
             line_tool: LineTool::default(),
             route_tool: RouteTool::default(),
+            circle_tool: CircleTool::default(),
             is_dragging_rotate_handle: false,
             is_editing_rotation: false,
             tree_state: TreeViewState::default(),
@@ -106,6 +109,7 @@ impl DocumentView {
         self.area_tool.outline.cancel();
         self.line_tool.outline.cancel();
         self.route_tool.outline.cancel();
+        self.circle_tool.cancel();
         self.selection.cancel_drag();
         self.is_dragging_rotate_handle = false;
         self.is_editing_rotation = false;
@@ -149,12 +153,13 @@ impl DocumentView {
         }
     }
 
-    /// Whether a tool has started placing a new measurement, area, shape or route.
+    /// Whether a tool has started placing a new measurement, area, shape, route or circle.
     pub fn is_placing_new_object(&self) -> bool {
         self.measure_tool.pending_start().is_some()
             || !self.area_tool.outline.points().is_empty()
             || !self.line_tool.outline.points().is_empty()
             || !self.route_tool.outline.points().is_empty()
+            || self.circle_tool.pending_center().is_some()
     }
 
     /// Removes the most recently placed point of the area, line or route being placed
@@ -408,6 +413,19 @@ mod tests {
         view.selection.select(Some(document.areas()[0].id()));
         view.tool_of_new_active_object(&document);
 
+        assert!(!view.is_placing_new_object());
+    }
+
+    #[test]
+    fn a_circle_being_placed_counts_as_placing_and_is_cancelled_with_the_tool() {
+        let mut view = view();
+        view.circle_tool
+            .click(Point::new(1.0, 1.0), true, LengthUnit::Metre);
+        assert!(view.is_placing_new_object());
+
+        view.cancel_tool();
+
+        assert_eq!(view.circle_tool.pending_center(), None);
         assert!(!view.is_placing_new_object());
     }
 

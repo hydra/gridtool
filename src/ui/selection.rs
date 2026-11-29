@@ -5,6 +5,7 @@
 
 use gridtool::action::Action;
 use gridtool::area::Area;
+use gridtool::circle::Circle;
 use gridtool::document::Document;
 use gridtool::geometry::{Bounds, Point};
 use gridtool::grid::Grid;
@@ -136,6 +137,16 @@ impl Selection {
         self.with_style_preview(id, shown)
     }
 
+    /// How to display the circle with `id`: the drag preview if it is being dragged,
+    /// otherwise the circle itself, with any style edit being previewed.
+    pub fn displayed_circle(&self, id: ObjectId, circle: &Circle) -> Circle {
+        let shown = match self.previewed(id) {
+            Some(Shape::Circle(preview)) => preview.clone(),
+            _ => circle.clone(),
+        };
+        self.with_style_preview(id, shown)
+    }
+
     /// Shows the active object with `edit` made, until the preview is cleared.
     pub fn preview_style(&mut self, edit: StyleEdit) {
         if self.active.is_some() {
@@ -148,7 +159,7 @@ impl Selection {
     }
 
     /// The active object's shape as currently displayed, if it has one (measurements, areas,
-    /// drawn shapes and routes do; grids do not).
+    /// drawn shapes, routes and circles do; grids do not).
     fn active_shape(&self, document: &Document) -> Option<Shape> {
         let id = self.active?;
         match self.previewed(id) {

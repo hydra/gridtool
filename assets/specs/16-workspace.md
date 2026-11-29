@@ -13,7 +13,7 @@ documents have their tabs.
 |---|---|
 | Objects | the object tree (`OBJ-3`) |
 | Point-to-point | the distance measurements table (`MEAS-10`) |
-| Areas | the area measurements table (`AREA-12`) |
+| Areas | the area and circle measurements table (`AREA-12`, `CIRCLE-12`) |
 | Routes | the route measurements table (`ROUTE-12`) |
 | History | the history list (`HIST-10`) |
 

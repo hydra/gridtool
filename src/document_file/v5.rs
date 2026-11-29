@@ -409,6 +409,7 @@ impl DocumentV5 {
                 grids,
                 shapes,
                 routes: Vec::new(),
+                circles: Vec::new(),
             },
             inside(self.origin)?,
             self.next_object_id,
@@ -430,7 +431,7 @@ pub(super) fn stored_line(
     Ok(line)
 }
 
-fn stored_fill(
+pub(super) fn stored_fill(
     style: FillStyleV3,
     color: Option<ColorV1>,
     spacing: f64,

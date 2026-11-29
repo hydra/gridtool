@@ -24,6 +24,7 @@ impl TableOutput {
                 Action::DeleteMeasurement { .. }
                     | Action::DeleteArea { .. }
                     | Action::DeleteRoute { .. }
+                    | Action::DeleteCircle { .. }
             )
         );
         Self {

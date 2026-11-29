@@ -20,6 +20,8 @@ pub enum ToolMode {
     Area,
     /// Add route measurements by clicking the points along them.
     Route,
+    /// Add circle measurements by clicking the centre, then a point on the edge.
+    Circle,
     /// Add grids aligned to a scale line or a measurement line.
     Grid,
     /// Click on the image to move the document origin (the rotation centre).
@@ -30,13 +32,14 @@ pub enum ToolMode {
 
 impl ToolMode {
     /// Every mode, in tool bar order.
-    pub const ALL: [ToolMode; 9] = [
+    pub const ALL: [ToolMode; 10] = [
         ToolMode::Pan,
         ToolMode::Rotate,
         ToolMode::Scale,
         ToolMode::Measure,
         ToolMode::Area,
         ToolMode::Route,
+        ToolMode::Circle,
         ToolMode::Grid,
         ToolMode::Origin,
         ToolMode::DrawLine,
@@ -51,6 +54,7 @@ impl ToolMode {
             ObjectKind::Grid => ToolMode::Grid,
             ObjectKind::Shape => ToolMode::DrawLine,
             ObjectKind::Route => ToolMode::Route,
+            ObjectKind::Circle => ToolMode::Circle,
         }
     }
 
@@ -67,6 +71,7 @@ impl ToolMode {
             ToolMode::Measure => icons::MEASURE,
             ToolMode::Area => icons::AREA,
             ToolMode::Route => icons::ROUTE,
+            ToolMode::Circle => icons::CIRCLE,
             ToolMode::Grid => icons::GRID,
             ToolMode::Origin => icons::ORIGIN,
             ToolMode::DrawLine => icons::DRAW_LINE,
@@ -81,6 +86,7 @@ impl ToolMode {
             ToolMode::Measure => tr!("tool-measure"),
             ToolMode::Area => tr!("tool-area"),
             ToolMode::Route => tr!("tool-route"),
+            ToolMode::Circle => tr!("tool-circle"),
             ToolMode::Grid => tr!("tool-grid"),
             ToolMode::Origin => tr!("tool-origin"),
             ToolMode::DrawLine => tr!("tool-draw-line"),
@@ -107,17 +113,19 @@ mod tests {
     }
 
     #[test]
-    fn area_follows_measure_route_follows_area_and_grid_follows_route_in_the_tool_bar() {
+    fn the_measuring_tools_come_in_order_before_grid_in_the_tool_bar() {
         let position = |mode| ToolMode::ALL.iter().position(|&m| m == mode).unwrap();
 
         assert_eq!(position(ToolMode::Area), position(ToolMode::Measure) + 1);
         assert_eq!(position(ToolMode::Route), position(ToolMode::Area) + 1);
-        assert_eq!(position(ToolMode::Grid), position(ToolMode::Route) + 1);
+        assert_eq!(position(ToolMode::Circle), position(ToolMode::Route) + 1);
+        assert_eq!(position(ToolMode::Grid), position(ToolMode::Circle) + 1);
     }
 
     #[test]
-    fn a_route_brings_the_route_tool() {
+    fn a_route_brings_the_route_tool_and_a_circle_the_circle_tool() {
         assert_eq!(ToolMode::for_object(ObjectKind::Route), ToolMode::Route);
+        assert_eq!(ToolMode::for_object(ObjectKind::Circle), ToolMode::Circle);
     }
 
     #[test]

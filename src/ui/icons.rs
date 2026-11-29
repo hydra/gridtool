@@ -19,6 +19,8 @@ pub const MEASURE: MaterialIcon = material::ICON_MEASURING_TAPE;
 pub const AREA: MaterialIcon = material::ICON_PENTAGON;
 /// A path between two points.
 pub const ROUTE: MaterialIcon = material::ICON_ROUTE;
+/// A circle outline.
+pub const CIRCLE: MaterialIcon = material::ICON_CIRCLE;
 /// Shows what is folded away.
 pub const EXPAND: MaterialIcon = material::ICON_CHEVRON_RIGHT;
 /// Folds away what is shown.
@@ -41,7 +43,7 @@ pub const SETTINGS: MaterialIcon = material::ICON_SETTINGS;
 pub const ABOUT: MaterialIcon = material::ICON_INFO;
 
 #[cfg(test)]
-pub const ALL: [MaterialIcon; 26] = [
+pub const ALL: [MaterialIcon; 27] = [
     NEW,
     LOAD,
     SAVE,
@@ -52,6 +54,7 @@ pub const ALL: [MaterialIcon; 26] = [
     MEASURE,
     AREA,
     ROUTE,
+    CIRCLE,
     EXPAND,
     COLLAPSE,
     GRID,

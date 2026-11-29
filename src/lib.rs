@@ -9,6 +9,7 @@ pub mod action;
 pub mod angle;
 pub mod area;
 pub mod calibration;
+pub mod circle;
 pub mod color;
 pub mod document;
 pub mod document_file;

@@ -1,5 +1,6 @@
 use crate::area::Area;
 use crate::calibration::Calibration;
+use crate::circle::Circle;
 use crate::geometry::{Bounds, Point};
 use crate::grid::Grid;
 use crate::imaging::DecodedImage;
@@ -24,6 +25,7 @@ pub(crate) struct Objects {
     pub grids: Vec<Identified<Grid>>,
     pub shapes: Vec<Identified<DrawnShape>>,
     pub routes: Vec<Identified<Route>>,
+    pub circles: Vec<Identified<Circle>>,
 }
 
 /// The thing being edited. Modified only through [`crate::action::Action`]s.
@@ -37,6 +39,7 @@ pub struct Document {
     grids: Vec<Identified<Grid>>,
     shapes: Vec<Identified<DrawnShape>>,
     routes: Vec<Identified<Route>>,
+    circles: Vec<Identified<Circle>>,
     /// The image's origin: the point the view rotates about. Always inside the document.
     origin: Point,
     /// Clockwise view rotation in degrees, in [0, 360). Saved with the document so it reopens
@@ -58,6 +61,7 @@ impl Document {
             grids: Vec::new(),
             shapes: Vec::new(),
             routes: Vec::new(),
+            circles: Vec::new(),
             origin: Point::new(f64::from(width) / 2.0, f64::from(height) / 2.0),
             rotation: 0.0,
             next_object_id: 1,
@@ -167,7 +171,16 @@ impl Document {
         self.routes.iter().position(|route| route.id() == id)
     }
 
-    /// Drawn shapes, in the order they were added.
+    /// Circle measurements, in the order they were added.
+    pub fn circles(&self) -> &[Identified<Circle>] {
+        &self.circles
+    }
+
+    /// List position of the circle with `id`, if it exists.
+    pub fn circle_index(&self, id: ObjectId) -> Option<usize> {
+        self.circles.iter().position(|circle| circle.id() == id)
+    }
+
     /// What sort of object `id` is, or `None` if there is no such object.
     pub fn object_kind(&self, id: ObjectId) -> Option<ObjectKind> {
         if self.measurement_index(id).is_some() {
@@ -180,11 +193,14 @@ impl Document {
             Some(ObjectKind::Shape)
         } else if self.route_index(id).is_some() {
             Some(ObjectKind::Route)
+        } else if self.circle_index(id).is_some() {
+            Some(ObjectKind::Circle)
         } else {
             None
         }
     }
 
+    /// Drawn shapes, in the order they were added.
     pub fn shapes(&self) -> &[Identified<DrawnShape>] {
         &self.shapes
     }
@@ -201,11 +217,12 @@ impl Document {
             || self.grid_index(id).is_some()
             || self.shape_index(id).is_some()
             || self.route_index(id).is_some()
+            || self.circle_index(id).is_some()
     }
 
     /// The image point to bring into view for an object: the centre of a measurement's
-    /// or route's bounding box, the centre of an area ([`Area::center`]) or drawn shape
-    /// ([`DrawnShape::center`]), or the midpoint of a grid's alignment line. `None` if the
+    /// or route's bounding box, the centre of an area ([`Area::center`]), circle or drawn
+    /// shape ([`DrawnShape::center`]), or the midpoint of a grid's alignment line. `None` if the
     /// object (or a grid's alignment line) does not exist.
     pub fn object_focus_point(&self, id: ObjectId) -> Option<Point> {
         if let Some(index) = self.measurement_index(id) {
@@ -220,13 +237,16 @@ impl Document {
         if let Some(index) = self.route_index(id) {
             return Some(self.routes[index].bounds().center());
         }
+        if let Some(index) = self.circle_index(id) {
+            return Some(self.circles[index].center());
+        }
         let grid = &self.grids[self.grid_index(id)?];
         let (start, end) = grid.source_line(self).ok()?;
         Some(Bounds::around(start, end).center())
     }
 
-    /// The shape of an object: a measurement's line, an area's closed outline, a drawn
-    /// shape's or route's points, or a grid's alignment line. `None` if the object (or a grid's
+    /// The shape of an object: a measurement's line, an area's or circle's closed outline
+    /// (a circle's approximated by [`Circle::outline`]), a drawn shape's or route's points, or a grid's alignment line. `None` if the object (or a grid's
     /// alignment line) does not exist.
     pub fn object_outline(&self, id: ObjectId) -> Option<Outline> {
         if let Some(index) = self.shape_index(id) {
@@ -255,6 +275,12 @@ impl Document {
                 closed: false,
             });
         }
+        if let Some(index) = self.circle_index(id) {
+            return Some(Outline {
+                points: self.circles[index].outline(),
+                closed: true,
+            });
+        }
         let grid = &self.grids[self.grid_index(id)?];
         let (start, end) = grid.source_line(self).ok()?;
         Some(Outline {
@@ -280,6 +306,15 @@ impl Document {
     /// Adds a route read from a file, keeping its id. The caller checks the id is free.
     pub(crate) fn add_loaded_route(&mut self, route: Identified<Route>) {
         self.routes.push(route);
+    }
+
+    pub(crate) fn circles_mut(&mut self) -> &mut Vec<Identified<Circle>> {
+        &mut self.circles
+    }
+
+    /// Adds a circle read from a file, keeping its id. The caller checks the id is free.
+    pub(crate) fn add_loaded_circle(&mut self, circle: Identified<Circle>) {
+        self.circles.push(circle);
     }
 
     pub(crate) fn areas_mut(&mut self) -> &mut Vec<Identified<Area>> {
@@ -318,6 +353,7 @@ impl Document {
             grids: objects.grids,
             shapes: objects.shapes,
             routes: objects.routes,
+            circles: objects.circles,
             origin,
             rotation: 0.0,
             next_object_id,

@@ -6,6 +6,7 @@ use std::fmt;
 
 use crate::area::Area;
 use crate::calibration::{CalibrationError, Line, ScalePoints};
+use crate::circle::{self, Circle};
 use crate::color::Rgb;
 use crate::document::Document;
 use crate::geometry::Point;
@@ -25,6 +26,7 @@ pub enum StyleTarget {
     Area(usize),
     Shape(usize),
     Route(usize),
+    Circle(usize),
 }
 
 impl fmt::Display for StyleTarget {
@@ -34,6 +36,7 @@ impl fmt::Display for StyleTarget {
             Self::Area(index) => tr!("target-area", { number: index + 1 }),
             Self::Shape(index) => tr!("target-shape", { number: index + 1 }),
             Self::Route(index) => tr!("target-route", { number: index + 1 }),
+            Self::Circle(index) => tr!("target-circle", { number: index + 1 }),
         })
     }
 }
@@ -161,6 +164,18 @@ pub enum Action {
     DeleteRoute { index: usize },
     /// Appends an exact copy of a route, with a new object id, to the end of the list.
     DuplicateRoute { index: usize },
+    /// Appends a circle measurement to the end of the list.
+    AddCircle(Circle),
+    /// Moves a circle so that its centre is at `center`, keeping its radius.
+    MoveCircle { index: usize, center: Point },
+    /// Changes a circle's radius, in image pixels, keeping its centre.
+    ResizeCircle { index: usize, radius: f64 },
+    /// Changes the unit a circle's radius and area are reported in.
+    SetCircleUnit { index: usize, unit: LengthUnit },
+    /// Removes a circle; later circles move up one place.
+    DeleteCircle { index: usize },
+    /// Appends an exact copy of a circle, with a new object id, to the end of the list.
+    DuplicateCircle { index: usize },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -215,6 +230,11 @@ pub enum ActionError {
         expected: usize,
         actual: usize,
     },
+    CircleIndexOutOfRange {
+        index: usize,
+        count: usize,
+    },
+    InvalidRadius(f64),
     /// Only an object that encloses an area can be filled.
     HasNoFill(StyleTarget),
     InvalidFillSpacing(f64),
@@ -267,6 +287,10 @@ impl fmt::Display for ActionError {
             Self::RoutePointCountChanged { expected, actual } => {
                 tr!("error-route-point-count", { expected: expected, actual: actual })
             }
+            Self::CircleIndexOutOfRange { index, count } => {
+                tr!("error-circle-missing", { number: index + 1, count: count })
+            }
+            Self::InvalidRadius(radius) => return circle::InvalidRadius(*radius).fmt(f),
             Self::HasNoFill(target) => tr!("error-no-fill", { target: target }),
             Self::InvalidFillSpacing(spacing) => {
                 tr!("error-invalid-fill-spacing", { spacing: spacing })
@@ -506,6 +530,9 @@ impl Action {
                     StyleTarget::Route(index) => {
                         restyle(route_mut(document, index)?, *edit, *target)?;
                     }
+                    StyleTarget::Circle(index) => {
+                        restyle(circle_mut(document, index)?, *edit, *target)?;
+                    }
                 }
             }
             Action::DeleteShape { index } => {
@@ -563,6 +590,37 @@ impl Action {
                 let id = document.allocate_object_id();
                 document.routes_mut().push(Identified::new(id, copy));
             }
+            Action::AddCircle(circle) => {
+                ensure_inside(document, circle.center())?;
+                circle.line().validate()?;
+                circle.stored_fill().validate()?;
+                let id = document.allocate_object_id();
+                document
+                    .circles_mut()
+                    .push(Identified::new(id, circle.clone()));
+            }
+            Action::MoveCircle { index, center } => {
+                ensure_inside(document, *center)?;
+                circle_mut(document, *index)?.set_center(*center);
+            }
+            Action::ResizeCircle { index, radius } => {
+                if !circle::is_valid_radius(*radius) {
+                    return Err(ActionError::InvalidRadius(*radius));
+                }
+                circle_mut(document, *index)?.set_radius(*radius);
+            }
+            Action::SetCircleUnit { index, unit } => {
+                circle_mut(document, *index)?.set_unit(*unit);
+            }
+            Action::DeleteCircle { index } => {
+                circle_mut(document, *index)?;
+                document.circles_mut().remove(*index);
+            }
+            Action::DuplicateCircle { index } => {
+                let copy = circle_mut(document, *index)?.clone();
+                let id = document.allocate_object_id();
+                document.circles_mut().push(Identified::new(id, copy));
+            }
         }
         Ok(())
     }
@@ -581,6 +639,9 @@ impl Action {
         }
         if let Some(index) = document.route_index(id) {
             return Some(Action::DuplicateRoute { index });
+        }
+        if let Some(index) = document.circle_index(id) {
+            return Some(Action::DuplicateCircle { index });
         }
         document
             .grid_index(id)
@@ -602,6 +663,9 @@ impl Action {
         if let Some(index) = document.route_index(id) {
             return Some(Action::DeleteRoute { index });
         }
+        if let Some(index) = document.circle_index(id) {
+            return Some(Action::DeleteCircle { index });
+        }
         document
             .grid_index(id)
             .map(|index| Action::DeleteGrid { index })
@@ -616,11 +680,13 @@ impl Action {
                 | Action::AddGrid(_)
                 | Action::AddShape(_)
                 | Action::AddRoute(_)
+                | Action::AddCircle(_)
                 | Action::DuplicateMeasurement { .. }
                 | Action::DuplicateArea { .. }
                 | Action::DuplicateGrid { .. }
                 | Action::DuplicateShape { .. }
                 | Action::DuplicateRoute { .. }
+                | Action::DuplicateCircle { .. }
         )
     }
 }
@@ -675,6 +741,15 @@ fn route_mut(document: &mut Document, index: usize) -> Result<&mut Route, Action
         .get_mut(index)
         .map(|route| &mut **route)
         .ok_or(ActionError::RouteIndexOutOfRange { index, count })
+}
+
+fn circle_mut(document: &mut Document, index: usize) -> Result<&mut Circle, ActionError> {
+    let circles = document.circles_mut();
+    let count = circles.len();
+    circles
+        .get_mut(index)
+        .map(|circle| &mut **circle)
+        .ok_or(ActionError::CircleIndexOutOfRange { index, count })
 }
 
 /// Makes `edit` to `object`, which must have what it edits.
@@ -835,6 +910,20 @@ impl fmt::Display for Action {
             Action::DeleteRoute { index } => tr!("action-delete-route", { number: index + 1 }),
             Action::DuplicateRoute { index } => {
                 tr!("action-duplicate-route", { number: index + 1 })
+            }
+            Action::AddCircle(circle) => tr!("action-add-circle", { center: circle.center() }),
+            Action::MoveCircle { index, center } => {
+                tr!("action-move-circle", { number: index + 1, to: center })
+            }
+            Action::ResizeCircle { index, .. } => {
+                tr!("action-resize-circle", { number: index + 1 })
+            }
+            Action::SetCircleUnit { index, unit } => {
+                tr!("action-set-circle-unit", { number: index + 1, unit: unit })
+            }
+            Action::DeleteCircle { index } => tr!("action-delete-circle", { number: index + 1 }),
+            Action::DuplicateCircle { index } => {
+                tr!("action-duplicate-circle", { number: index + 1 })
             }
         })
     }

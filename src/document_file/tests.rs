@@ -2,6 +2,7 @@ use super::*;
 use crate::action::{Action, StyleTarget};
 use crate::area::Area;
 use crate::calibration::{CalibrationMethod, Line, ScalePoints};
+use crate::circle::Circle;
 use crate::color::Rgb;
 use crate::grid::{CellDimension, CellShape, Grid, GridSource};
 use crate::measurement::Measurement;
@@ -60,6 +61,16 @@ fn rich_document() -> Document {
         Action::SetStyle {
             target: StyleTarget::Route(0),
             edit: StyleEdit::LineColor(Rgb::new(9, 8, 7)),
+        },
+        // A circle reaching past the document's edge, which is allowed.
+        Action::AddCircle(Circle::new(Point::new(20.5, 30.0), 45.25, LengthUnit::Metre).unwrap()),
+        Action::SetStyle {
+            target: StyleTarget::Circle(0),
+            edit: StyleEdit::FillStyle(FillStyle::Lines, 30.0),
+        },
+        Action::SetStyle {
+            target: StyleTarget::Circle(0),
+            edit: StyleEdit::FillColor(Some(Rgb::new(4, 5, 6))),
         },
         measurement(10.0),
         measurement(50.0),
@@ -255,7 +266,7 @@ fn files_are_tagged_with_their_format_version() {
         .to_ron()
         .unwrap();
 
-    assert!(text.starts_with("V9("), "{text}");
+    assert!(text.starts_with("V10("), "{text}");
 }
 
 /// A version 1 file exactly as the first release writes it. It must always load.
@@ -1203,5 +1214,130 @@ fn a_route_cannot_reuse_the_id_of_another_object() {
     assert_eq!(
         DocumentFile::from_ron(&text).unwrap().to_document(),
         Err(InvalidDocument::BadObjectId(2))
+    );
+}
+
+/// A version 10 file exactly as the release that added circles writes it. It must always load.
+const VERSION_10_SAMPLE: &str = r#"V10((
+    image: "photo.png",
+    width: 200,
+    height: 100,
+    origin: (x: 100.0, y: 50.0),
+    rotation: 0.0,
+    calibration: (
+        points: None,
+        distance_a: None,
+        distance_b: None,
+        unit: Centimetre,
+    ),
+    measurements: [],
+    areas: [],
+    grids: [],
+    shapes: [],
+    routes: [],
+    circles: [(
+        id: 4,
+        center: (x: 30.0, y: 40.0),
+        radius: 12.5,
+        unit: Metre,
+        line_style: Dashed,
+        line_color: (r: 1, g: 2, b: 3),
+        line_opacity: 0.5,
+        fill_style: Lines,
+        fill_color: None,
+        fill_spacing: 2.0,
+        fill_unit: Centimetre,
+        fill_angle: 45.0,
+        fill_opacity: 0.25,
+    )],
+    next_object_id: 5,
+))"#;
+
+#[test]
+fn version_10_files_load_with_their_circles() {
+    let document = DocumentFile::from_ron(VERSION_10_SAMPLE)
+        .unwrap()
+        .to_document()
+        .unwrap();
+
+    let [circle] = document.circles() else {
+        panic!("expected one circle");
+    };
+    assert_eq!(circle.center(), Point::new(30.0, 40.0));
+    assert_eq!(circle.radius(), 12.5);
+    assert_eq!(circle.unit(), LengthUnit::Metre);
+    let line = circle.line();
+    assert_eq!(line.style, LineStyle::Dashed);
+    assert_eq!(line.color, Rgb::new(1, 2, 3));
+    assert_eq!(line.opacity, 0.5);
+    let fill = circle.stored_fill();
+    assert_eq!(fill.style, FillStyle::Lines);
+    assert_eq!(fill.color, None);
+    assert_eq!(fill.spacing, 2.0);
+    assert_eq!(fill.unit, LengthUnit::Centimetre);
+    assert_eq!(fill.angle, 45.0);
+    assert_eq!(document.newest_object(), Some(circle.id()));
+}
+
+#[test]
+fn files_from_before_version_10_load_without_circles() {
+    let document = DocumentFile::from_ron(VERSION_9_SAMPLE)
+        .unwrap()
+        .to_document()
+        .unwrap();
+
+    assert!(document.circles().is_empty());
+}
+
+#[test]
+fn invalid_circles_are_rejected() {
+    let cases = [
+        (
+            "center: (x: 30.0, y: 40.0)",
+            "center: (x: 30.0, y: 140.0)",
+            InvalidDocument::PointOutside(Point::new(30.0, 140.0)),
+        ),
+        (
+            "radius: 12.5",
+            "radius: 0.0",
+            InvalidDocument::NotPositive(0.0),
+        ),
+        (
+            "radius: 12.5",
+            "radius: -1.0",
+            InvalidDocument::NotPositive(-1.0),
+        ),
+        ("id: 4", "id: 5", InvalidDocument::BadObjectId(5)),
+        ("id: 4", "id: 0", InvalidDocument::BadObjectId(0)),
+        (
+            "line_opacity: 0.5",
+            "line_opacity: 1.5",
+            InvalidDocument::BadOpacity(1.5),
+        ),
+        (
+            "fill_spacing: 2.0",
+            "fill_spacing: 0.0",
+            InvalidDocument::NotPositive(0.0),
+        ),
+    ];
+    for (from, to, expected) in cases {
+        let text = VERSION_10_SAMPLE.replacen(from, to, 1);
+        let result = DocumentFile::from_ron(&text).unwrap().to_document();
+
+        assert_eq!(result, Err(expected), "{to}");
+    }
+}
+
+#[test]
+fn a_circle_cannot_reuse_the_id_of_another_object() {
+    let text = VERSION_10_SAMPLE.replacen(
+        "measurements: [],",
+        "measurements: [(id: 4, start: (x: 1.0, y: 2.0), end: (x: 3.0, y: 4.0), unit: Metre, line_style: Thick, line_color: (r: 0, g: 0, b: 255), line_opacity: 1.0)],",
+        1,
+    );
+
+    assert_eq!(
+        DocumentFile::from_ron(&text).unwrap().to_document(),
+        Err(InvalidDocument::BadObjectId(4))
     );
 }

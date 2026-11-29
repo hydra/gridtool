@@ -97,20 +97,21 @@ object is chosen.
 | 9 | Measure distance mode button | tape measure (`measuring_tape`) | "`Measure distance`" |
 | 10 | Measure area mode button (`AREA-1`) | polygon (`pentagon`) | "`Measure area`" |
 | 11 | Measure route mode button (`ROUTE-1`) | path between two points (`route`) | "`Measure route`" |
-| 12 | Grid mode button | grid (`grid_on`) | "`Grid`" |
-| 13 | Origin mode button | crosshair (`my_location`) | "`Origin`" (`ORIGIN-2`) |
-| 14 | Horizontal spacer, 16 px | — | — |
-| 15 | Draw line mode button (`DRAW-1`) | line segments joined at points (`polyline`) | "`Draw line`" |
-| 16 | Horizontal spacer, 16 px | — | — |
-| 17 | Undo button | undo arrow (`undo`) | "`Undo`" |
-| 18 | Redo button | redo arrow (`redo`) | "`Redo`" |
-| 19 | Horizontal spacer, 16 px | — | — |
-| 20 | Panels menu (`WORK-5`) | panels (`dashboard`) | "`Panels`" |
-| 21 | Free space | — | — |
-| 22 | Settings menu (`PREF-1`) | settings (`settings`) | "`Settings`" |
-| 23 | About button (`SHELL-13`), at the right-hand end of the tool bar | information (`info`) | "`About`" |
+| 12 | Measure circle mode button (`CIRCLE-1`) | circle (`circle`) | "`Measure circle`" |
+| 13 | Grid mode button | grid (`grid_on`) | "`Grid`" |
+| 14 | Origin mode button | crosshair (`my_location`) | "`Origin`" (`ORIGIN-2`) |
+| 15 | Horizontal spacer, 16 px | — | — |
+| 16 | Draw line mode button (`DRAW-1`) | line segments joined at points (`polyline`) | "`Draw line`" |
+| 17 | Horizontal spacer, 16 px | — | — |
+| 18 | Undo button | undo arrow (`undo`) | "`Undo`" |
+| 19 | Redo button | redo arrow (`redo`) | "`Redo`" |
+| 20 | Horizontal spacer, 16 px | — | — |
+| 21 | Panels menu (`WORK-5`) | panels (`dashboard`) | "`Panels`" |
+| 22 | Free space | — | — |
+| 23 | Settings menu (`PREF-1`) | settings (`settings`) | "`Settings`" |
+| 24 | About button (`SHELL-13`), at the right-hand end of the tool bar | information (`info`) | "`About`" |
 
-The buttons act on the active document (`WORK-10`). Items 14 onward up to the next spacer are the **drawing tools** group; future drawing tools
+The buttons act on the active document (`WORK-10`). Items 15 onward up to the next spacer are the **drawing tools** group; future drawing tools
 are added to it.
 
 **SHELL-6 — Icon font.** Every icon in the UI is a **Google Material Symbols** icon
@@ -152,6 +153,7 @@ tool mode, abandons whatever the tool is part-way through, without committing an
 or changing the document:
 - the pending scale points while placing (`SCALE-4`), and any scale point drag
 - the pending start point of a measurement (`MEAS-5`)
+- the pending centre of a circle (`CIRCLE-2`)
 - the points placed so far for a new area (`AREA-2`) or drawn shape (`DRAW-2`)
 - a drag moving the active object, or of its points or resize handles, in progress (`OBJ-9`,
   `OBJ-15`, `OBJ-16`); the object keeps its shape and place and stays active

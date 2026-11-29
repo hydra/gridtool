@@ -1,13 +1,17 @@
-//! The Areas table: the document's area measurements, in document order, with their
-//! total area, per-area units and colours, and delete buttons. The active area's row is
-//! selected, and clicking a row makes its area active.
+//! The Areas table: the document's point-based areas and then its circles, each in document
+//! order, with what kind of area each is, its area, its units and colour, and a delete button.
+//! The active object's row is selected, and clicking a row makes its object active.
 
 use eframe::egui;
 use gridtool::action::{Action, StyleTarget};
 use gridtool::area::Area;
+use gridtool::calibration::ScaleError;
+use gridtool::circle::Circle;
 use gridtool::document::Document;
+use gridtool::object::ObjectId;
 use gridtool::style::{StyleEdit, Styled};
 use gridtool::tr;
+use gridtool::units::LengthUnit;
 
 use super::color_swatch;
 use super::format::format_length;
@@ -17,10 +21,11 @@ use super::selection::Selection;
 use super::table_rows::{TableOutput, TableRows, row_color};
 use super::unit_picker;
 
-fn column_headers() -> [String; 5] {
+fn column_headers() -> [String; 6] {
     [
         "#".to_owned(),
         tr!("column-color"),
+        tr!("column-kind"),
         tr!("column-area"),
         tr!("column-units"),
         String::new(),
@@ -35,19 +40,20 @@ pub fn show(
     selection: &Selection,
     reveal: bool,
 ) -> TableOutput {
-    if document.areas().is_empty() {
+    if document.areas().is_empty() && document.circles().is_empty() {
         ui.weak(tr!("areas-empty"));
         return TableOutput::default();
     }
 
     let active = selection.active();
-    let selected_row = active.and_then(|id| document.area_index(id));
+    let rows = area_rows(document, selection);
+    let selected_row = active.and_then(|id| rows.iter().position(|row| row.id == id));
     let headers = column_headers();
     egui::ScrollArea::both()
         .id_salt("areas_scroll")
         .auto_shrink(false)
         .show(ui, |ui| {
-            let mut rows = TableRows::default();
+            let mut table_rows = TableRows::default();
             let table = egui::Grid::new("areas_table")
                 .with_row_color(row_color(selected_row))
                 .num_columns(headers.len())
@@ -58,45 +64,145 @@ pub fn show(
                     ui.end_row();
 
                     let mut action = None;
-                    for (index, stored) in document.areas().iter().enumerate() {
-                        // Show a drag in progress live.
-                        let area = selection.displayed_area(stored.id(), stored);
-                        let row_action =
-                            rows.row(ui, stored.id(), |ui| row(ui, document, index, &area));
+                    for area_row in &rows {
+                        let row_action = table_rows.row(ui, area_row.id, |ui| row(ui, area_row));
                         action = action.or(row_action);
                     }
                     action
                 });
-            let pick = rows.finish(ui, table.response.rect, active.filter(|_| reveal));
+            let pick = table_rows.finish(ui, table.response.rect, active.filter(|_| reveal));
             TableOutput::new(table.inner, pick)
         })
         .inner
 }
 
-fn row(ui: &mut egui::Ui, document: &Document, index: usize, area: &Area) -> Option<Action> {
+/// What kind of area a row shows, with its place in the list of its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Kind {
+    /// An outline through placed points.
+    Points(usize),
+    Circle(usize),
+}
+
+impl Kind {
+    fn index(self) -> usize {
+        match self {
+            Kind::Points(index) | Kind::Circle(index) => index,
+        }
+    }
+
+    /// What the Kind column says.
+    fn name(self) -> String {
+        match self {
+            Kind::Points(_) => tr!("area-kind-points"),
+            Kind::Circle(_) => tr!("area-kind-circle"),
+        }
+    }
+
+    fn style_target(self) -> StyleTarget {
+        match self {
+            Kind::Points(index) => StyleTarget::Area(index),
+            Kind::Circle(index) => StyleTarget::Circle(index),
+        }
+    }
+
+    fn color_tooltip(self) -> String {
+        match self {
+            Kind::Points(_) => tr!("area-color-tooltip"),
+            Kind::Circle(_) => tr!("circle-color-tooltip"),
+        }
+    }
+
+    fn unit_tooltip(self) -> String {
+        match self {
+            Kind::Points(_) => tr!("area-unit-tooltip"),
+            Kind::Circle(_) => tr!("circle-unit-tooltip"),
+        }
+    }
+
+    fn delete_tooltip(self) -> String {
+        match self {
+            Kind::Points(_) => tr!("area-delete-tooltip"),
+            Kind::Circle(_) => tr!("circle-delete-tooltip"),
+        }
+    }
+}
+
+/// One row of the table, as displayed: live while its object is being dragged.
+struct AreaRow {
+    id: ObjectId,
+    kind: Kind,
+    color: gridtool::color::Rgb,
+    value: Result<f64, ScaleError>,
+    unit: LengthUnit,
+}
+
+impl AreaRow {
+    fn of_area(document: &Document, index: usize, id: ObjectId, area: &Area) -> Self {
+        Self {
+            id,
+            kind: Kind::Points(index),
+            color: area.line().color,
+            value: area.area(document.calibration()),
+            unit: area.unit(),
+        }
+    }
+
+    fn of_circle(document: &Document, index: usize, id: ObjectId, circle: &Circle) -> Self {
+        Self {
+            id,
+            kind: Kind::Circle(index),
+            color: circle.line().color,
+            value: circle.area(document.calibration()),
+            unit: circle.unit(),
+        }
+    }
+}
+
+/// The rows of the table, in order: every point-based area, then every circle.
+fn area_rows(document: &Document, selection: &Selection) -> Vec<AreaRow> {
+    let areas = document.areas().iter().enumerate().map(|(index, stored)| {
+        let area = selection.displayed_area(stored.id(), stored);
+        AreaRow::of_area(document, index, stored.id(), &area)
+    });
+    let circles = document
+        .circles()
+        .iter()
+        .enumerate()
+        .map(|(index, stored)| {
+            let circle = selection.displayed_circle(stored.id(), stored);
+            AreaRow::of_circle(document, index, stored.id(), &circle)
+        });
+    areas.chain(circles).collect()
+}
+
+fn row(ui: &mut egui::Ui, area_row: &AreaRow) -> Option<Action> {
     // Every cell must be drawn each frame, so collect actions eagerly.
     let mut actions = Vec::new();
-
+    let kind = area_row.kind;
+    let index = kind.index();
     ui.label((index + 1).to_string());
 
     actions.extend(
         color_swatch::show(
             ui,
-            egui::Id::unique(("area_color", index)),
-            area.line().color,
+            egui::Id::unique((kind, "color")),
+            area_row.color,
             color_swatch::ROW_SWATCH_SIZE,
-            &tr!("area-color-tooltip"),
+            &kind.color_tooltip(),
         )
         .committed
         .map(|color| Action::SetStyle {
-            target: StyleTarget::Area(index),
+            target: kind.style_target(),
             edit: StyleEdit::LineColor(color),
         }),
     );
 
-    match area.area(document.calibration()) {
+    ui.label(kind.name());
+
+    match &area_row.value {
         Ok(value) => {
-            ui.label(format_length(value));
+            ui.label(format_length(*value));
         }
         Err(reason) => {
             ui.weak("—")
@@ -105,21 +211,23 @@ fn row(ui: &mut egui::Ui, document: &Document, index: usize, area: &Area) -> Opt
     }
 
     actions.extend(
-        unit_picker::show_area(
-            ui,
-            ("area_unit", index),
-            area.unit(),
-            &tr!("area-unit-tooltip"),
-        )
-        .map(|unit| Action::SetAreaUnit { index, unit }),
+        unit_picker::show_area(ui, (kind, "unit"), area_row.unit, &kind.unit_tooltip()).map(
+            |unit| match kind {
+                Kind::Points(index) => Action::SetAreaUnit { index, unit },
+                Kind::Circle(index) => Action::SetCircleUnit { index, unit },
+            },
+        ),
     );
 
     if ui
         .button(inline_icon_text(icons::DELETE))
-        .on_hover_text(tr!("area-delete-tooltip"))
+        .on_hover_text(kind.delete_tooltip())
         .clicked()
     {
-        actions.push(Action::DeleteArea { index });
+        actions.push(match kind {
+            Kind::Points(index) => Action::DeleteArea { index },
+            Kind::Circle(index) => Action::DeleteCircle { index },
+        });
     }
 
     actions.into_iter().next()
@@ -188,6 +296,29 @@ mod tests {
         picks.dedup();
 
         assert_eq!(picks, ids);
+    }
+
+    #[test]
+    fn circles_follow_the_areas_and_their_rows_pick_them() {
+        let mut document = document_with_areas(1);
+        let circle = Circle::new(Point::new(50.0, 50.0), 5.0, LengthUnit::Metre).unwrap();
+        Action::AddCircle(circle).apply(&mut document).unwrap();
+        let ids = [document.areas()[0].id(), document.circles()[0].id()];
+
+        let rows = area_rows(&document, &Selection::default());
+        let kinds: Vec<_> = rows.iter().map(|row| row.kind).collect();
+        assert_eq!(kinds, [Kind::Points(0), Kind::Circle(0)]);
+
+        let mut picks = picks_from_clicking_down_the_table(&document);
+        picks.dedup();
+        assert_eq!(picks, ids);
+    }
+
+    #[test]
+    fn the_kind_column_says_how_the_area_was_made() {
+        assert_eq!(column_headers()[2], "Kind");
+        assert_eq!(Kind::Points(0).name(), "Points");
+        assert_eq!(Kind::Circle(0).name(), "Circle");
     }
 
     #[test]

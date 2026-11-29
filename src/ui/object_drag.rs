@@ -3,6 +3,7 @@
 
 use gridtool::action::Action;
 use gridtool::area::Area;
+use gridtool::circle::Circle;
 use gridtool::document::Document;
 use gridtool::geometry::{Bounds, BoundsHandle, Point};
 use gridtool::measurement::{Endpoint, Measurement};
@@ -15,7 +16,8 @@ use gridtool::shape::DrawnShape;
 pub enum Grip {
     /// One of the selection box's resize handles: every point stretches with the box.
     Bounds(BoundsHandle),
-    /// One of the object's own points (for a measurement, 0 is the start and 1 the end).
+    /// One of the object's own points (for a measurement, 0 is the start and 1 the end; for
+    /// a circle, 0 is the centre and 1 the rim point that sets the radius).
     Point(usize),
     /// The object as a whole: every point moves together.
     Whole,
@@ -28,11 +30,12 @@ pub enum Shape {
     Area(Area),
     Drawn(DrawnShape),
     Route(Route),
+    Circle(Circle),
 }
 
 impl Shape {
-    /// The shape of the object with `id`, if it is a measurement, an area, a drawn shape or
-    /// a route.
+    /// The shape of the object with `id`, if it is a measurement, an area, a drawn shape, a
+    /// route or a circle.
     pub fn of(document: &Document, id: ObjectId) -> Option<Shape> {
         if let Some(index) = document.measurement_index(id) {
             return Some(Shape::Measurement(
@@ -44,6 +47,9 @@ impl Shape {
         }
         if let Some(index) = document.route_index(id) {
             return Some(Shape::Route((*document.routes()[index]).clone()));
+        }
+        if let Some(index) = document.circle_index(id) {
+            return Some(Shape::Circle((*document.circles()[index]).clone()));
         }
         let index = document.area_index(id)?;
         Some(Shape::Area((*document.areas()[index]).clone()))
@@ -58,6 +64,7 @@ impl Shape {
             Shape::Area(area) => area.points().to_vec(),
             Shape::Drawn(drawn) => drawn.points().to_vec(),
             Shape::Route(route) => route.points().to_vec(),
+            Shape::Circle(circle) => vec![circle.center(), circle.rim()],
         }
     }
 
@@ -67,12 +74,13 @@ impl Shape {
             Shape::Area(area) => area.bounds(),
             Shape::Drawn(drawn) => drawn.bounds(),
             Shape::Route(route) => route.bounds(),
+            Shape::Circle(circle) => circle.bounds(),
         }
     }
 
     /// The shape after `grip` is moved by `(dx, dy)` image pixels, with every point kept
     /// inside `document`. Moving the whole shape stops at the document's edge, so that it
-    /// keeps its form.
+    /// keeps its form. A circle's centre is kept inside, but its edge may go beyond.
     fn dragged(&self, document: &Document, grip: Grip, dx: f64, dy: f64) -> Shape {
         let clamp = |point: Point| document.clamp(point);
         let moved = |point: Point| Point::new(point.x + dx, point.y + dy);
@@ -115,6 +123,17 @@ impl Shape {
                 Some(&point) => Shape::Route(route.with_point(index, clamp(moved(point)))),
                 None => self.clone(),
             },
+            (Shape::Circle(circle), Grip::Whole | Grip::Point(0)) => {
+                Shape::Circle(circle.moved_to(clamp(moved(circle.center()))))
+            }
+            (Shape::Circle(circle), Grip::Point(_)) => {
+                let rim = moved(circle.rim());
+                let center = circle.center();
+                Shape::Circle(circle.with_radius((rim.x - center.x).hypot(rim.y - center.y)))
+            }
+            (Shape::Circle(circle), Grip::Bounds(handle)) => {
+                Shape::Circle(circle.resized(handle, dx, dy))
+            }
         }
     }
 
@@ -182,6 +201,14 @@ impl Shape {
                 point,
                 to: *route.points().get(point)?,
             },
+            (Shape::Circle(circle), Grip::Whole | Grip::Point(0)) => Action::MoveCircle {
+                index,
+                center: circle.center(),
+            },
+            (Shape::Circle(circle), Grip::Point(_) | Grip::Bounds(_)) => Action::ResizeCircle {
+                index,
+                radius: circle.radius(),
+            },
         })
     }
 
@@ -192,6 +219,7 @@ impl Shape {
             Shape::Area(_) => document.area_index(id),
             Shape::Drawn(_) => document.shape_index(id),
             Shape::Route(_) => document.route_index(id),
+            Shape::Circle(_) => document.circle_index(id),
         }
     }
 }

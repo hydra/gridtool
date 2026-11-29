@@ -43,8 +43,11 @@ Document
 │  ├─ Area
 │  │  ├─ Area 1 (3.25 m²)
 │  │  └─ …
-│  └─ Routes
-│     ├─ Route 1 (42.5 m)
+│  ├─ Routes
+│  │  ├─ Route 1 (42.5 m)
+│  │  └─ …
+│  └─ Circles
+│     ├─ Circle 1 (3.142 m²)
 │     └─ …
 ├─ Grids
 │  ├─ Grid 1 (scale line A)
@@ -58,13 +61,15 @@ Document
 - **Root node:** "`Document`".
 - **Folders:** "`Measurements`", then "`Grids`" (`GRID-11`), then "`Shapes`" (`DRAW-15`),
   under the root. Inside "`Measurements`": "`Point-to-point`", then "`Area`", then
-  "`Routes`" (`ROUTE-11`).
+  "`Routes`" (`ROUTE-11`), then "`Circles`" (`CIRCLE-11`).
 - **Point-to-point measurements:** one leaf per measurement, in list order (`MEAS-2`)
   and never sorted, in the "`Point-to-point`" folder.
 - **Areas:** one leaf per area, in list order (`AREA-6`), in the "`Area`" folder,
   labelled as `AREA-11` says.
 - **Routes:** one leaf per route, in list order (`ROUTE-6`), in the "`Routes`" folder,
   labelled as `ROUTE-11` says.
+- **Circles:** one leaf per circle, in list order (`CIRCLE-6`), in the "`Circles`" folder,
+  labelled as `CIRCLE-11` says.
 - **Leaf label:** "`Measurement <n> (<distance> <unit symbol>)`", where `n` is the 1-based
   list position and the distance is formatted by `FMT-7`. When the distance is
   unavailable, the label is "`Measurement <n>`".
@@ -82,6 +87,7 @@ Document
    - for a drawn shape, the line through its points; if closed, its closed outline
      including the area inside it
    - for a route, the open line through its points
+   - for a circle, its closed outline (`CIRCLE-8`), including the area inside it
    - for a grid, its alignment line
 
    The focus point is:
@@ -89,11 +95,12 @@ Document
    - for an area, the centre of its area (`AREA-8`)
    - for a drawn shape, its centre (`DRAW-9`)
    - for a route, the centre of its bounding box (`ROUTE-8`)
+   - for a circle, its centre (`CIRCLE-8`)
    - for a grid, the midpoint of its alignment line. If that line no longer exists, the
      view does not move.
 
 Selecting a non-object node ("`Document`", "`Measurements`", "`Point-to-point`", "`Area`",
-"`Grids`" or "`Shapes`") clears the active object.
+"`Routes`", "`Circles`", "`Grids`" or "`Shapes`") clears the active object.
 
 **OBJ-5a — Bringing an object into view.** The canvas is the screen area of the canvas as
 last drawn. View rotation is never changed.
@@ -158,7 +165,7 @@ shape to Draw line.
   tool's controls.
 
 **OBJ-8 — Selection box.** While there is an active object that has a bounding box
-(measurements, areas, drawn shapes and routes; grids do not, see `GRID-12`), the canvas draws the following on
+(measurements, areas, drawn shapes, routes and circles; grids do not, see `GRID-12`), the canvas draws the following on
 top of everything else, in every tool mode:
 - **Box.** A **dashed purple** (`#800080`) box, 1.5 px wide, with 6 px dashes and 4 px
   gaps, around the object's bounding box.
@@ -186,7 +193,8 @@ handles, and its points (`OBJ-15`), take priority over the tool:
 - **Committing.** When the drag ends, one **Resize measurement** action (`HIST-2`) is
   committed with both new endpoints, or for an area, a drawn shape or a route one
   **Resize area**, **Resize shape** or **Resize route** action with all of its new points
-  (`OBJ-9b`). If nothing changed, no
+  (`OBJ-9b`), or for a circle one **Resize circle** action with its new radius, the circle
+  staying a circle about its centre (`CIRCLE-15`). If nothing changed, no
   action is committed.
 
 **OBJ-9a — How a handle moves a measurement.** Let `(dx, dy)` be the pointer's movement in
@@ -264,9 +272,9 @@ are disabled (`SHELL-7`).
 
 **OBJ-12 — Duplicate.** The Duplicate button is enabled exactly when there is an active
 object and that kind of object can be duplicated. Measurements, areas, grids, drawn
-shapes and routes can all be duplicated. Clicking it:
+shapes, routes and circles can all be duplicated. Clicking it:
 1. Commits one **Duplicate measurement**, **Duplicate area**, **Duplicate grid**,
-   **Duplicate shape** or **Duplicate route** action (`HIST-2`) for the active object.
+   **Duplicate shape**, **Duplicate route** or **Duplicate circle** action (`HIST-2`) for the active object.
 2. The copy has **exactly the same properties** as the original, and only its object id
    differs (a new id, `OBJ-1`):
    - measurement: both endpoints, the unit and the colour
@@ -279,9 +287,9 @@ shapes and routes can all be duplicated. Clicking it:
    original, its selection box (if any) is in the same place.
 
 **OBJ-13 — Delete.** The Delete button is enabled exactly when there is an active object
-and that kind of object can be deleted. Measurements, areas, grids, drawn shapes and routes
-can all be deleted. Clicking it commits one **Delete measurement**, **Delete area**,
-**Delete grid**, **Delete shape** or **Delete route** action (`HIST-2`) for the active object. The object no longer exists, so the active object is cleared
+and that kind of object can be deleted. Measurements, areas, grids, drawn shapes, routes and
+circles can all be deleted. Clicking it commits one **Delete measurement**, **Delete area**,
+**Delete grid**, **Delete shape**, **Delete route** or **Delete circle** action (`HIST-2`) for the active object. The object no longer exists, so the active object is cleared
 (`OBJ-7`). Grids aligned to a deleted measurement remain but are not drawn (`GRID-4`).
 
 **OBJ-14 — Undo.** Duplicating and deleting are document actions, so they can be undone
@@ -290,8 +298,8 @@ id. Undo of a duplicate removes the copy; if the copy was active, the active obj
 cleared (`OBJ-7`).
 
 **OBJ-15 — Dragging the active object's points.** In **every** tool mode, the points of
-the active object can be dragged: a measurement's two endpoints, or the points of an area,
-drawn shape or route.
+the active object can be dragged: a measurement's two endpoints, the points of an area,
+drawn shape or route, or a circle's centre and rim point (`CIRCLE-8`).
 - **Starting.** A primary-button drag that *starts* within 10 px of a point's screen
   position drags that point. If several points are in range, the nearest one is used.
   Against the resize handles, the nearer of the two wins (`OBJ-9`).
@@ -301,13 +309,15 @@ drawn shape or route.
 - **No tool input.** As for resizing, the tool receives no primary-button input while a
   point is dragged, and a secondary-button drag pans as usual.
 - **Committing.** When the drag ends, one **Move measurement point**, **Move area point**,
-  **Move shape point** or **Move route point** action (`HIST-2`) is committed. If nothing changed, no action is
+  **Move shape point** or **Move route point** action (`HIST-2`) is committed, or for a
+  circle a **Move circle** or **Resize circle** action (`CIRCLE-15`); a circle's rim point is
+  not clamped, as a circle may reach past the document's edge. If nothing changed, no action is
   committed.
 - Only the active object's points can be dragged. The points of other objects cannot be
   grabbed.
 
 **OBJ-16 — Moving the active object.** In **every** tool mode, the active object can be moved
-by dragging it. Measurements, areas, drawn shapes and routes can be moved; grids have no selection box
+by dragging it. Measurements, areas, drawn shapes, routes and circles can be moved; grids have no selection box
 (`GRID-12`).
 - **Starting.** A primary-button drag that *starts* inside the selection box (`OBJ-8`, its
   bounding box grown by the 8 px padding, edges included), and not on a point (`OBJ-15`) or
@@ -317,11 +327,12 @@ by dragging it. Measurements, areas, drawn shapes and routes can be moved; grids
   so the object does not jump when grabbed.
 - **Staying inside.** The object stops at the edges of the document (`DOC-5`), keeping its
   form: along each axis the movement is limited so that its bounding box stays inside the
-  document, and the object can still slide along the other axis.
+  document, and the object can still slide along the other axis. A circle may reach past
+  the edge, so only its centre is kept inside (`CIRCLE-15`).
 - **No tool input.** As for resizing, the tool receives no primary-button input while the
   object is moved, and a secondary-button drag pans as usual.
-- **Committing.** When the drag ends, one **Move measurement**, **Move area**, **Move shape**
-  or **Move route** action (`HIST-2`) is committed. If nothing changed, no action is committed.
+- **Committing.** When the drag ends, one **Move measurement**, **Move area**, **Move shape**,
+  **Move route** or **Move circle** action (`HIST-2`) is committed. If nothing changed, no action is committed.
 - **Clicks.** A click inside the box is not a drag: `OBJ-10` and `OBJ-10a` apply.
 
 **OBJ-17 — Cursor over the selection box.** While the pointer is over the canvas, the cursor

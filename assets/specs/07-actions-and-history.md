@@ -44,7 +44,7 @@ change of pan or zoom. A change of view rotation is (`ARCH-4`).
 | **Move shape point** | index, point number (0-based), new position | Moves one point of one shape (`OBJ-15`) | The index and the point exist, and the position is inside the document | "`Move shape <index+1> point <point+1> to (<x>, <y>)`", with coordinates to 1 decimal place |
 | **Resize shape** | index, the new points | Replaces every point of one shape at once; its id, closed state and style are kept (`OBJ-9`) | The index exists, the number of points is unchanged, and every point is inside the document | "`Resize shape <index+1>`" |
 | **Move shape** | index, the new points | Replaces every point of one shape at once, moved together; its id, closed state and style are kept (`OBJ-16`) | The index exists, the number of points is unchanged, and every point is inside the document | "`Move shape <index+1>`" |
-| **Set style** | a measurement, area, shape or route by index, one style change (`DRAW-18`) | Changes how one object is drawn | The index exists; a fill change needs an object that encloses an area (not a measurement, an open shape or a route); an opacity is in [0, 1]; a fill spacing is finite and > 0; a fill angle is from 0 up to but not including 360 | "`Set <measurement\|area\|shape\|route> <index+1> <change>`" (`DRAW-18`) |
+| **Set style** | a measurement, area, shape, route or circle by index, one style change (`DRAW-18`) | Changes how one object is drawn | The index exists; a fill change needs an object that encloses an area (not a measurement, an open shape or a route); an opacity is in [0, 1]; a fill spacing is finite and > 0; a fill angle is from 0 up to but not including 360 | "`Set <measurement\|area\|shape\|route\|circle> <index+1> <change>`" (`DRAW-18`) |
 | **Delete shape** | index | Removes one shape; later ones move up | The index exists | "`Delete shape <index+1>`" |
 | **Duplicate shape** | index | Appends an exact copy (every point, the closed state and the style) to the end of the shape list, with the next object id (`OBJ-12`) | The index exists | "`Duplicate shape <index+1>`" |
 | **Add route** | the route (`ROUTE-6`) | Appends a route to the end of the route list and gives it the next object id (`OBJ-1`) | Every point is inside the document | "`Add route with <count> points`" |
@@ -54,6 +54,12 @@ change of pan or zoom. A change of view rotation is (`ARCH-4`).
 | **Set route unit** | index, unit | Changes the unit of one route's lengths (`ROUTE-15`) | The index exists | "`Set route <index+1> units to <unit symbol>`" |
 | **Delete route** | index | Removes one route; later ones move up | The index exists | "`Delete route <index+1>`" |
 | **Duplicate route** | index | Appends an exact copy (every point, the unit and the style) to the end of the route list, with the next object id (`OBJ-12`) | The index exists | "`Duplicate route <index+1>`" |
+| **Add circle** | the circle (`CIRCLE-6`) | Appends a circle to the end of the circle list and gives it the next object id (`OBJ-1`) | The centre is inside the document, and the style is valid | "`Add circle at (<x>, <y>)`", the centre with coordinates to 1 decimal place |
+| **Move circle** | index, new centre | Moves one circle, keeping its radius, id, unit and style (`CIRCLE-15`, `CIRCLE-16`) | The index exists, and the centre is inside the document | "`Move circle <index+1> to (<x>, <y>)`", with coordinates to 1 decimal place |
+| **Resize circle** | index, new radius in image pixels | Changes one circle's radius, keeping its centre, id, unit and style (`CIRCLE-15`, `CIRCLE-16`) | The index exists, and the radius is finite and > 0 | "`Resize circle <index+1>`" |
+| **Set circle unit** | index, unit | Changes the unit of one circle's radius and area (`CIRCLE-12`, `CIRCLE-16`) | The index exists | "`Set circle <index+1> units to <unit symbol>`" |
+| **Delete circle** | index | Removes one circle; later ones move up | The index exists | "`Delete circle <index+1>`" |
+| **Duplicate circle** | index | Appends an exact copy (the centre, radius, unit and style) to the end of the circle list, with the next object id (`OBJ-12`) | The index exists | "`Duplicate circle <index+1>`" |
 
 **HIST-3 — Errors.** A rejected action returns an error describing why, and changes
 nothing. The UI should never produce an invalid action. If one is rejected anyway, it is

@@ -1,5 +1,5 @@
-//! Identity for objects placed on a document: measurements, areas, grids, drawn shapes and
-//! routes.
+//! Identity for objects placed on a document: measurements, areas, circles, grids, drawn
+//! shapes and routes.
 
 use std::fmt;
 use std::ops::{Deref, DerefMut};
@@ -33,6 +33,7 @@ pub enum ObjectKind {
     Grid,
     Shape,
     Route,
+    Circle,
 }
 
 /// An object stored in a document, paired with its [`ObjectId`]. Dereferences to the

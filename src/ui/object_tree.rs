@@ -1,5 +1,5 @@
 //! Left-hand panel: a tree of the document's objects (Document > Measurements >
-//! Point-to-point / Area / Routes, Document > Grids and Document > Shapes, then each object in
+//! Point-to-point / Area / Routes / Circles, Document > Grids and Document > Shapes, then each object in
 //! document order). Clicking an object makes it the active object. An object that becomes
 //! active by another route is selected in the tree, with its folders opened and scrolled to.
 
@@ -26,6 +26,7 @@ pub enum TreeNode {
     PointToPoint,
     Areas,
     Routes,
+    Circles,
     Grids,
     Shapes,
     Object(ObjectId),
@@ -175,6 +176,11 @@ fn folders_of(kind: ObjectKind) -> &'static [TreeNode] {
         ],
         ObjectKind::Area => &[TreeNode::Document, TreeNode::Measurements, TreeNode::Areas],
         ObjectKind::Route => &[TreeNode::Document, TreeNode::Measurements, TreeNode::Routes],
+        ObjectKind::Circle => &[
+            TreeNode::Document,
+            TreeNode::Measurements,
+            TreeNode::Circles,
+        ],
         ObjectKind::Grid => &[TreeNode::Document, TreeNode::Grids],
         ObjectKind::Shape => &[TreeNode::Document, TreeNode::Shapes],
     }
@@ -195,6 +201,11 @@ fn visible_rows(document: &Document, is_open: impl Fn(TreeNode) -> bool) -> Vec<
     let measurements = document.measurements().iter().map(|m| m.id()).collect();
     let areas = document.areas().iter().map(|area| area.id()).collect();
     let routes = document.routes().iter().map(|route| route.id()).collect();
+    let circles = document
+        .circles()
+        .iter()
+        .map(|circle| circle.id())
+        .collect();
     let grids = document.grids().iter().map(|grid| grid.id()).collect();
     let shapes = document.shapes().iter().map(|shape| shape.id()).collect();
     rows.push(TreeNode::Measurements);
@@ -202,6 +213,7 @@ fn visible_rows(document: &Document, is_open: impl Fn(TreeNode) -> bool) -> Vec<
         folder(&mut rows, TreeNode::PointToPoint, measurements);
         folder(&mut rows, TreeNode::Areas, areas);
         folder(&mut rows, TreeNode::Routes, routes);
+        folder(&mut rows, TreeNode::Circles, circles);
     }
     folder(&mut rows, TreeNode::Grids, grids);
     folder(&mut rows, TreeNode::Shapes, shapes);
@@ -242,6 +254,11 @@ fn tree(
                 builder.leaf(TreeNode::Object(route.id()), route_label(document, index));
             }
             builder.close_dir();
+            builder.dir(TreeNode::Circles, tr!("tree-circles"));
+            for (index, circle) in document.circles().iter().enumerate() {
+                builder.leaf(TreeNode::Object(circle.id()), circle_label(document, index));
+            }
+            builder.close_dir();
             builder.close_dir();
             builder.dir(TreeNode::Grids, tr!("tree-grids"));
             for (index, grid) in document.grids().iter().enumerate() {
@@ -275,6 +292,19 @@ fn area_label(document: &Document, index: usize) -> String {
             unit: area.unit().area_symbol(),
         }),
         Err(_) => tr!("object-area", { number: index + 1 }),
+    }
+}
+
+/// "Circle <n> (<area> <unit>²)", or "Circle <n>" when the area cannot be calculated.
+fn circle_label(document: &Document, index: usize) -> String {
+    let circle = &document.circles()[index];
+    match circle.area(document.calibration()) {
+        Ok(value) => tr!("object-circle-with-value", {
+            number: index + 1,
+            value: format_length(value),
+            unit: circle.unit().area_symbol(),
+        }),
+        Err(_) => tr!("object-circle", { number: index + 1 }),
     }
 }
 
@@ -392,6 +422,14 @@ mod tests {
             [TreeNode::Document, TreeNode::Measurements, TreeNode::Routes]
         );
         assert_eq!(
+            folders_of(ObjectKind::Circle),
+            [
+                TreeNode::Document,
+                TreeNode::Measurements,
+                TreeNode::Circles
+            ]
+        );
+        assert_eq!(
             folders_of(ObjectKind::Grid),
             [TreeNode::Document, TreeNode::Grids]
         );
@@ -430,6 +468,7 @@ mod tests {
                 leaf(1),
                 TreeNode::Areas,
                 TreeNode::Routes,
+                TreeNode::Circles,
                 TreeNode::Grids,
                 TreeNode::Shapes,
             ]
@@ -442,6 +481,7 @@ mod tests {
                 TreeNode::PointToPoint,
                 TreeNode::Areas,
                 TreeNode::Routes,
+                TreeNode::Circles,
                 TreeNode::Grids,
                 TreeNode::Shapes,
             ]
