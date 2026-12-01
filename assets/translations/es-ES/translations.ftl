@@ -283,6 +283,7 @@ error-document-filled-open-shape = la forma { $id } tiene relleno pero no está 
 error-document-not-positive = { $value } debería ser un número positivo
 error-document-opacity = la opacidad { $value } no está entre 0 y 1
 error-document-fill-angle = el ángulo de relleno { $value } está fuera de rango
+error-document-rim-angle = el ángulo del punto del borde de un círculo debe estar entre 0 y menos de 360, se recibió { $value }
 error-document-rotation = el giro de la vista { $value } está fuera de rango
 error-document-object-id = el identificador de objeto { $id } no es válido o está repetido
 
@@ -343,6 +344,7 @@ action-delete-route = Eliminar ruta { $number }
 action-duplicate-route = Duplicar ruta { $number }
 action-add-circle = Añadir círculo en { $center }
 action-move-circle = Mover círculo { $number } a { $to }
+action-move-circle-rim = Mover el punto del borde del círculo { $number } a { $to }
 action-resize-circle = Redimensionar círculo { $number }
 action-set-circle-unit = Establecer unidades del círculo { $number } en { $unit }
 action-delete-circle = Eliminar círculo { $number }

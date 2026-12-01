@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::angle;
 use crate::circle::{self, Circle};
 use crate::document::Document;
 use crate::geometry::Point;
@@ -48,6 +49,10 @@ pub struct CircleV10 {
     pub center: PointV1,
     /// In image pixels; positive.
     pub radius: f64,
+    /// Where the rim point is, in degrees clockwise on screen from the right, in [0, 360).
+    /// Files written before it was stored put it at 45°.
+    #[serde(default = "default_rim_angle")]
+    pub rim_angle: f64,
     pub unit: UnitV1,
     pub line_style: LineStyleV3,
     pub line_color: ColorV1,
@@ -61,6 +66,10 @@ pub struct CircleV10 {
     /// Degrees clockwise from vertical, in [0, 360).
     pub fill_angle: f64,
     pub fill_opacity: f32,
+}
+
+fn default_rim_angle() -> f64 {
+    circle::DEFAULT_RIM_ANGLE
 }
 
 impl DocumentV10 {
@@ -126,6 +135,7 @@ impl DocumentV10 {
                     id: circle.id().raw(),
                     center: circle.center().into(),
                     radius: circle.radius(),
+                    rim_angle: circle.rim_angle(),
                     unit: circle.unit().into(),
                     line_style: line.style.into(),
                     line_color: line.color.into(),
@@ -153,6 +163,10 @@ impl DocumentV10 {
             }
             let mut circle = Circle::new(center, stored.radius, stored.unit.into())
                 .map_err(|circle::InvalidRadius(radius)| InvalidDocument::NotPositive(radius))?;
+            if !angle::is_normalized_degrees(stored.rim_angle) {
+                return Err(InvalidDocument::BadRimAngle(stored.rim_angle));
+            }
+            circle.set_rim_angle(stored.rim_angle);
             *circle.line_mut() =
                 stored_line(stored.line_style, stored.line_color, stored.line_opacity)?;
             *circle.fill_mut().expect("a circle has a fill") = stored_fill(

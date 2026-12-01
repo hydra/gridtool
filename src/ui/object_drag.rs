@@ -127,9 +127,7 @@ impl Shape {
                 Shape::Circle(circle.moved_to(clamp(moved(circle.center()))))
             }
             (Shape::Circle(circle), Grip::Point(_)) => {
-                let rim = moved(circle.rim());
-                let center = circle.center();
-                Shape::Circle(circle.with_radius((rim.x - center.x).hypot(rim.y - center.y)))
+                Shape::Circle(circle.with_rim(moved(circle.rim())))
             }
             (Shape::Circle(circle), Grip::Bounds(handle)) => {
                 Shape::Circle(circle.resized(handle, dx, dy))
@@ -205,7 +203,11 @@ impl Shape {
                 index,
                 center: circle.center(),
             },
-            (Shape::Circle(circle), Grip::Point(_) | Grip::Bounds(_)) => Action::ResizeCircle {
+            (Shape::Circle(circle), Grip::Point(_)) => Action::MoveCircleRim {
+                index,
+                to: circle.rim(),
+            },
+            (Shape::Circle(circle), Grip::Bounds(_)) => Action::ResizeCircle {
                 index,
                 radius: circle.radius(),
             },

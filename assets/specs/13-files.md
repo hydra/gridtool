@@ -21,7 +21,7 @@ completely, so loading it re-creates the exact document state (`DOC-1`).
   line style, colour and opacity, and fill style, colour, spacing, unit, angle and opacity
 - every route (`ROUTE-6`), in list order, with its object id, points, unit, and line style,
   colour and opacity
-- every circle (`CIRCLE-6`), in list order, with its object id, centre, radius, unit, line
+- every circle (`CIRCLE-6`), in list order, with its object id, centre, radius, rim angle, unit, line
   style, colour and opacity, and fill style, colour, spacing, unit, angle and opacity
 - the object id counter (`OBJ-1`), so ids are never reused after loading
 
@@ -139,7 +139,8 @@ versions had none.
 **FILE-6i — Version 10 (current).** Version 10 is version 9 with one more field, after
 `routes`:
 - `circles`: the list of circles (`CIRCLE-6`), each with `id`, `center`, `radius` (in image
-  pixels), `unit`, `line_style`, `line_color` and `line_opacity`, and `fill_style`,
+  pixels), `rim_angle` (in degrees, from 0 up to but not including 360; 45 if missing, as in
+  files from before it was stored), `unit`, `line_style`, `line_color` and `line_opacity`, and `fill_style`,
   `fill_color`, `fill_spacing`, `fill_unit`, `fill_angle` and `fill_opacity`, written as for an
   area's line and fill
 
@@ -160,6 +161,7 @@ document. Loading fails when:
 - a distance, cell size, circle radius or fill spacing is not finite and > 0
 - an opacity is outside [0, 1]
 - a fill angle is not from 0 up to but not including 360 or, in a file of version 5 or earlier, 180
+- a circle's rim angle is not from 0 up to but not including 360
 - the view rotation is not from 0 up to but not including 360, or is not a number
 - an object id is 0, used twice, or not below `next_object_id`
 

@@ -283,6 +283,7 @@ error-document-filled-open-shape = shape { $id } has a fill but is not closed
 error-document-not-positive = { $value } should be a positive number
 error-document-opacity = opacity { $value } is not between 0 and 1
 error-document-fill-angle = fill angle { $value } is out of range
+error-document-rim-angle = a circle's rim point angle must be from 0 up to but not including 360, got { $value }
 error-document-rotation = view rotation { $value } is out of range
 error-document-object-id = object id { $id } is invalid or used twice
 
@@ -343,6 +344,7 @@ action-delete-route = Delete route { $number }
 action-duplicate-route = Duplicate route { $number }
 action-add-circle = Add circle at { $center }
 action-move-circle = Move circle { $number } to { $to }
+action-move-circle-rim = Move circle { $number } rim point to { $to }
 action-resize-circle = Resize circle { $number }
 action-set-circle-unit = Set circle { $number } units to { $unit }
 action-delete-circle = Delete circle { $number }

@@ -310,7 +310,7 @@ drawn shape or route, or a circle's centre and rim point (`CIRCLE-8`).
   point is dragged, and a secondary-button drag pans as usual.
 - **Committing.** When the drag ends, one **Move measurement point**, **Move area point**,
   **Move shape point** or **Move route point** action (`HIST-2`) is committed, or for a
-  circle a **Move circle** or **Resize circle** action (`CIRCLE-15`); a circle's rim point is
+  circle a **Move circle** or **Move circle rim point** action (`CIRCLE-15`); a circle's rim point is
   not clamped, as a circle may reach past the document's edge. If nothing changed, no action is
   committed.
 - Only the active object's points can be dragged. The points of other objects cannot be

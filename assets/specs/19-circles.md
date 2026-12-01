@@ -21,7 +21,8 @@ tool mode does (`SHELL-10a`).
 2. **Sizing.** While the pointer is over the canvas, the circle about the pending centre
    through the pointer is shown (`CIRCLE-10`).
 3. **Second click.** Fixes the circle: its radius is the distance from the centre to the
-   click, which may be outside the document. One **Add circle** action (`HIST-2`) is committed,
+   click, which may be outside the document, and its rim point (`CIRCLE-8`) is at the click.
+   One **Add circle** action (`HIST-2`) is committed,
    with the unit, line and fill the tool's controls show (`CIRCLE-17`). The pending centre is
    then cleared, and the new circle becomes the active object (`OBJ-7a`), so that its controls
    (`CIRCLE-16`) and its tree leaf are selected straight away.
@@ -42,6 +43,8 @@ Additional rules:
 - **centre**: a point in image coordinates (`DOC-3`), inside the document
 - **radius**: a finite number of image pixels greater than 0. The circle may reach past the
   document's edge.
+- **rim angle**: where its rim point is (`CIRCLE-8`), in degrees clockwise on screen from the
+  right of the centre, from 0 up to but not including 360
 - **unit**: the length unit its radius is reported in, and whose square its area is reported
   in (`SCALE-2`). It is independent of the calibration unit and of other objects.
 - **line style**, **line colour** and **line opacity**, as for a drawn shape (`DRAW-8`):
@@ -76,9 +79,9 @@ never stored, so they always reflect the current calibration:
 **CIRCLE-8 — Centre, rim point and outline.**
 - The circle's **centre** is where its label is drawn (`CIRCLE-9`), and where the view pans to
   when the circle is picked in the object tree while it is off screen (`OBJ-5`, `OBJ-5a`).
-- Its **rim point** is the point on its edge at 45° below and to the right of the centre, in
-  image coordinates. Dragging it changes the radius (`CIRCLE-15`). It is clear of the
-  selection box's handles.
+- Its **rim point** is the point on its edge at its rim angle, in image coordinates. A new
+  circle's rim point is where the click that sized it was (`CIRCLE-2`). Dragging it moves it
+  around the edge and changes the radius (`CIRCLE-15`).
 - Its **bounding box** (`OBJ-2`) is the square from `centre − r` to `centre + r` on each axis.
 - To tell whether it is on screen (`OBJ-5`) its outline is taken as 64 points evenly spaced
   around its edge.
@@ -92,11 +95,16 @@ never stored, so they always reflect the current calibration:
 - **Outline.** The circle's edge, in its line style, colour and opacity (`DRAW-11`). It is
   drawn as enough straight edges that they cannot be seen: one per 1⅓ screen points of
   radius, but at least 32 and at most 256.
+- **Radius line.** A thin dashed line, 1 px wide, in the line colour (6 px dashes, 4 px gaps),
+  from the centre to the rim point.
+- **Radius.** With a scale, "`r <radius> <unit>`", the radius formatted by `FMT-7`, beside the
+  middle of the radius line, placed as a measurement's label is (`MEAS-9`), in the line
+  colour and a 14 px proportional font.
 - **Point markers.** A filled circle with a 5 px radius at the centre and at the rim point,
   in its line colour.
 - **Label.** In its line colour, drawn in a 14 px proportional font, centred at the centre.
-  The text is "`<n>: <area> <unit²> (r <radius> <unit>)`", with the area and the radius
-  formatted by `FMT-7`, or just "`<n>`" when the scale is unavailable.
+  The text is "`<n>: <area> <unit²>`", with the area formatted by `FMT-7`, or just "`<n>`"
+  when the scale is unavailable.
 
 The active circle also shows its selection box (`OBJ-8`).
 
@@ -104,11 +112,9 @@ The active circle also shows its selection box (`OBJ-8`).
 tool's controls show (`CIRCLE-17`):
 - the pending centre as a point marker, in the line colour
 - while the pointer is over the canvas and not at the centre, the circle through the pointer,
-  drawn as `CIRCLE-9` says but without its label
-- a 2 px dashed line in the line colour (6 px dashes, 4 px gaps) from the centre to the pointer
-- with a scale, "`r <radius> <unit>`" beside the middle of the dashed line, as a measurement's
-  label is placed (`MEAS-9`), and "`<area> <unit²>`" at the centre, both formatted by `FMT-7`
-  and following the pointer
+  with its rim point at the pointer, drawn as `CIRCLE-9` says (so with its radius line and
+  radius) but with "`<area> <unit²>`" at the centre instead of its label, all following the
+  pointer
 
 ## Object tree
 
@@ -143,8 +149,11 @@ It always stays a circle, and its centre always stays inside the document:
 - **Dragging the centre**, or inside the selection box (`OBJ-16`), moves it. The centre moves
   by the pointer's movement and stops at the document's edge; the radius is kept. One **Move
   circle** action is committed.
-- **Dragging the rim point** (`OBJ-15`) sets the radius to the distance from the centre to
-  where the rim point has been dragged. One **Resize circle** action is committed.
+- **Dragging the rim point** (`OBJ-15`) moves it by the pointer's movement, to anywhere but
+  the centre, inside the document or not. The radius becomes the distance from the centre to
+  the rim point, and the rim angle its direction, so the point can be taken all the way round
+  the edge. One **Move circle rim point** action is committed.
+- Moving the circle or changing its radius any other way keeps the rim angle.
 - **Dragging a resize handle** (`OBJ-9`) keeps the centre where it is. The radius becomes the
   distance from the centre to where the handle has been dragged, measured along each axis the
   handle moves on (x for the left and right handles, y for the top and bottom ones, both for a
@@ -200,7 +209,10 @@ each follow the calibration unit until the user picks one here.
 - A circle needs a finite radius greater than 0. A new circle is Thick and orange, with a
   Solid fill at 25 % and no colour of its own.
 - Bounds and rim (`CIRCLE-8`): radius 10 about (100, 100) has the bounding box (90, 90) to
-  (110, 110), and its rim point is 10 from the centre, below and to the right of it.
+  (110, 110), and its rim point is 10 from the centre, at 45° below and to the right of it.
+  A circle about (10, 10) through (10, 4) has its rim point there, at 270°.
+- Moving the rim point of radius 10 about (100, 100) to (80, 100) gives a radius of 20 at
+  180°; moving it onto the centre changes nothing. Resizing keeps the rim angle.
 - Resizing with a handle (`CIRCLE-15`), radius 10: the right handle dragged by (5, 3) gives 15;
   the top handle dragged down by 4 gives 6; the top-left corner dragged by (−2, −6) gives 16;
   the right handle dragged 25 to the left gives 15; dragged exactly onto the centre, nothing
@@ -211,19 +223,21 @@ each follow the calibration unit until the user picks one here.
   - Moving keeps the radius; resizing keeps the centre; setting the unit or style changes only
     that circle.
   - These are rejected and leave the document unchanged: a centre outside the document, a
-    radius that is not greater than 0 or not finite, and any circle action with an index that
-    does not exist.
+    radius that is not greater than 0 or not finite, a rim point moved onto the centre, and any
+    circle action with an index that does not exist.
   - Duplicating copies every property with a new id, and the copy becomes the newest object.
     Duplicate and delete are found for a circle by its id.
   - Labels: "`Add circle at (30.0, 20.0)`", "`Move circle 1 to (3.0, 4.0)`",
-    "`Resize circle 2`", "`Set circle 1 units to m`", "`Delete circle 3`",
+    "`Move circle 2 rim point to (5.0, 6.0)`", "`Resize circle 2`",
+    "`Set circle 1 units to m`", "`Delete circle 3`",
     "`Duplicate circle 1`", "`Set circle 1 line style to Dashed`".
 - Tool (`CIRCLE-2`):
   - Two clicks produce exactly one Add circle action, through the second click.
   - A first click outside the document places nothing; a second one outside it is allowed.
   - Clicking the centre again is ignored. Cancel clears the pending centre.
 - Editing (`CIRCLE-15`, `CIRCLE-16`):
-  - Dragging the rim point by (10, 10) out from the centre lengthens a radius of 20 by √200.
+  - Dragging the rim point of radius 20 from 45° to 30 straight below the centre commits one
+    Move circle rim point action to that point.
   - Dragging the centre by (10, 5) moves the circle by that much.
   - A centre field edit keeps the other coordinate. Non-numeric, out-of-bounds or unchanged
     values produce no action.

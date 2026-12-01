@@ -85,6 +85,24 @@ fn moves_resizes_and_changes_the_unit_of_a_circle_keeping_the_rest() {
 }
 
 #[test]
+fn moving_the_rim_point_sets_the_radius_and_where_the_point_is() {
+    let mut document = document_with_circle();
+
+    // 15 straight above the centre, past the top of the document.
+    Action::MoveCircleRim {
+        index: 0,
+        to: Point::new(30.0, 5.0),
+    }
+    .apply(&mut document)
+    .unwrap();
+
+    let stored = &document.circles()[0];
+    assert_eq!(stored.radius(), 15.0);
+    assert_eq!(stored.rim_angle(), 270.0);
+    assert_eq!(stored.center(), Point::new(30.0, 20.0));
+}
+
+#[test]
 fn a_circle_can_change_its_line_and_its_fill() {
     let mut document = document_with_circle();
     for edit in [
@@ -129,6 +147,14 @@ fn rejects_invalid_circle_edits() {
         Action::ResizeCircle {
             index: 1,
             radius: 3.0,
+        },
+        Action::MoveCircleRim {
+            index: 0,
+            to: Point::new(30.0, 20.0),
+        },
+        Action::MoveCircleRim {
+            index: 1,
+            to: Point::new(1.0, 1.0),
         },
         Action::SetCircleUnit {
             index: 2,
@@ -178,6 +204,10 @@ fn every_circle_action_can_be_undone_and_redone() {
         Action::ResizeCircle {
             index: 0,
             radius: 7.0,
+        },
+        Action::MoveCircleRim {
+            index: 0,
+            to: Point::new(10.0, 41.0),
         },
         Action::SetCircleUnit {
             index: 0,
@@ -232,6 +262,13 @@ fn describes_circle_actions() {
                 center: Point::new(3.0, 4.0),
             },
             "Move circle 1 to (3.0, 4.0)",
+        ),
+        (
+            Action::MoveCircleRim {
+                index: 1,
+                to: Point::new(5.0, 6.0),
+            },
+            "Move circle 2 rim point to (5.0, 6.0)",
         ),
         (
             Action::ResizeCircle {

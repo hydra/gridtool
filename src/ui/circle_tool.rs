@@ -86,8 +86,17 @@ mod tests {
 
         let action = tool.click(Point::new(13.0, 14.0), true, UNIT);
 
-        let expected = Circle::new(CENTER, 5.0, UNIT).unwrap();
-        assert_eq!(action, Some(Action::AddCircle(expected)));
+        let Some(Action::AddCircle(circle)) = action else {
+            panic!("expected a circle, got {action:?}");
+        };
+        assert_eq!(circle.center(), CENTER);
+        assert_eq!(circle.radius(), 5.0);
+        // The rim point is where the second click was.
+        let rim = circle.rim();
+        assert!(
+            (rim.x - 13.0).abs() < 1e-9 && (rim.y - 14.0).abs() < 1e-9,
+            "{rim:?}"
+        );
         assert_eq!(tool.pending_center(), None);
     }
 

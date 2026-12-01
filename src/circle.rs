@@ -1,9 +1,10 @@
 //! Circle measurements: a centre and a radius on the document, whose real-world area is
 //! derived from the document's scale calibration.
 
-use std::f64::consts::{FRAC_1_SQRT_2, PI};
+use std::f64::consts::PI;
 use std::fmt;
 
+use crate::angle;
 use crate::calibration::{Calibration, ScaleError};
 use crate::color::Rgb;
 use crate::geometry::{Bounds, BoundsHandle, Point};
@@ -17,6 +18,9 @@ pub const DEFAULT_COLOR: Rgb = Rgb::new(255, 128, 0);
 pub const DEFAULT_FILL_OPACITY: f32 = 0.25;
 /// The line of a new circle.
 pub const DEFAULT_LINE: LineAppearance = LineAppearance::new(LineStyle::Thick, DEFAULT_COLOR);
+/// Where the rim point of a circle made with [`Circle::new`] is: 45° below and to the right
+/// of the centre, in degrees clockwise on screen from the right.
+pub const DEFAULT_RIM_ANGLE: f64 = 45.0;
 /// How many straight edges approximate a circle's outline (e.g. to tell whether it is on
 /// screen).
 pub const OUTLINE_POINTS: usize = 64;
@@ -49,6 +53,8 @@ pub struct Circle {
     center: Point,
     /// In image pixels; always positive and finite.
     radius: f64,
+    /// Where the rim point is, in degrees clockwise on screen from the right, in [0, 360).
+    rim_angle: f64,
     unit: LengthUnit,
     line: LineAppearance,
     fill: FillAppearance,
@@ -64,16 +70,19 @@ impl Circle {
         Ok(Self {
             center,
             radius,
+            rim_angle: DEFAULT_RIM_ANGLE,
             unit,
             line: DEFAULT_LINE,
             fill: default_fill(unit),
         })
     }
 
-    /// A circle about `center` whose edge passes through `edge`, or an error if they are the
-    /// same point.
+    /// A circle about `center` whose edge passes through `edge`, with its rim point there, or
+    /// an error if they are the same point.
     pub fn through(center: Point, edge: Point, unit: LengthUnit) -> Result<Self, InvalidRadius> {
-        Self::new(center, distance(center, edge), unit)
+        let mut circle = Self::new(center, distance(center, edge), unit)?;
+        circle.rim_angle = angle_to(center, edge);
+        Ok(circle)
     }
 
     pub fn center(&self) -> Point {
@@ -145,11 +154,34 @@ impl Circle {
         )
     }
 
-    /// The point on the edge below and to the right of the centre, at 45°: the handle that
-    /// changes the radius. It is clear of the selection box's handles.
+    /// Where the rim point is, in degrees clockwise on screen from the right, in [0, 360).
+    pub fn rim_angle(&self) -> f64 {
+        self.rim_angle
+    }
+
+    /// The rim point: the point on the edge at [`Self::rim_angle`], which can be dragged
+    /// around the edge and changes the radius.
     pub fn rim(&self) -> Point {
-        let offset = self.radius * FRAC_1_SQRT_2;
-        Point::new(self.center.x + offset, self.center.y + offset)
+        let radians = self.rim_angle.to_radians();
+        Point::new(
+            self.center.x + self.radius * radians.cos(),
+            self.center.y + self.radius * radians.sin(),
+        )
+    }
+
+    /// The circle with its rim point moved to `to`: the radius becomes the distance from the
+    /// centre to `to`, and the rim point's angle the direction of `to`. Unchanged if `to` is
+    /// the centre.
+    pub fn with_rim(&self, to: Point) -> Circle {
+        let radius = distance(self.center, to);
+        if !is_valid_radius(radius) {
+            return self.clone();
+        }
+        Circle {
+            radius,
+            rim_angle: angle_to(self.center, to),
+            ..self.clone()
+        }
     }
 
     /// [`OUTLINE_POINTS`] points evenly spaced around the edge, clockwise on screen from the
@@ -215,10 +247,21 @@ impl Circle {
     pub(crate) fn set_unit(&mut self, unit: LengthUnit) {
         self.unit = unit;
     }
+
+    /// Sets the rim point's angle, wrapped into [0, 360).
+    pub(crate) fn set_rim_angle(&mut self, degrees: f64) {
+        self.rim_angle = angle::normalize_degrees(degrees);
+    }
 }
 
 fn distance(a: Point, b: Point) -> f64 {
     (b.x - a.x).hypot(b.y - a.y)
+}
+
+/// The direction from `from` to `to`, in degrees clockwise on screen from the right, in
+/// [0, 360).
+fn angle_to(from: Point, to: Point) -> f64 {
+    angle::normalize_degrees((to.y - from.y).atan2(to.x - from.x).to_degrees())
 }
 
 impl Styled for Circle {
@@ -374,6 +417,7 @@ mod tests {
         let rim = circle.rim();
         assert_near(distance(circle.center(), rim), 10.0);
         assert!(rim.x > 100.0 && rim.y > 100.0);
+        assert_eq!(circle.rim_angle(), DEFAULT_RIM_ANGLE);
         let outline = circle.outline();
         assert_eq!(outline.len(), OUTLINE_POINTS);
         assert_eq!(outline[0], Point::new(110.0, 100.0));
@@ -402,6 +446,43 @@ mod tests {
 
         // Exactly onto the centre is no circle at all, so nothing changes.
         assert_eq!(circle.resized(BoundsHandle::Left, 10.0, 0.0), circle);
+    }
+
+    #[test]
+    fn a_circle_through_a_point_has_its_rim_point_there() {
+        let circle = Circle::through(
+            Point::new(10.0, 10.0),
+            Point::new(10.0, 4.0),
+            LengthUnit::Metre,
+        )
+        .unwrap();
+
+        assert_eq!(circle.rim_angle(), 270.0);
+        assert_near(circle.rim().x, 10.0);
+        assert_near(circle.rim().y, 4.0);
+    }
+
+    #[test]
+    fn moving_the_rim_point_sets_the_radius_and_where_it_is() {
+        let circle = circle(10.0, LengthUnit::Metre);
+
+        let moved = circle.with_rim(Point::new(80.0, 100.0));
+        assert_eq!(moved.radius(), 20.0);
+        assert_eq!(moved.rim_angle(), 180.0);
+        assert_eq!(moved.center(), circle.center());
+
+        // Onto the centre is no circle at all, so nothing changes.
+        assert_eq!(circle.with_rim(circle.center()), circle);
+    }
+
+    #[test]
+    fn resizing_keeps_the_rim_point_where_it_is() {
+        let circle = circle(10.0, LengthUnit::Metre).with_rim(Point::new(100.0, 90.0));
+
+        let resized = circle.resized(BoundsHandle::Right, 5.0, 0.0);
+
+        assert_eq!(resized.rim_angle(), 270.0);
+        assert_eq!(resized.radius(), 15.0);
     }
 
     #[test]

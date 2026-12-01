@@ -6,7 +6,7 @@ use eframe::egui::{
     Stroke, Vec2,
 };
 use gridtool::action::Action;
-use gridtool::calibration::{CalibrationMethod, Scale};
+use gridtool::calibration::{Calibration, CalibrationMethod, Scale};
 use gridtool::circle::Circle;
 use gridtool::document::Document;
 use gridtool::geometry::{Bounds, BoundsHandle, Point};
@@ -1085,14 +1085,18 @@ fn circle_segments(screen_radius: f32) -> usize {
     ((screen_radius * 0.75) as usize).clamp(32, 256)
 }
 
-/// Draws `circle` in its fill and line styles, with handles at its centre and rim point, and
-/// returns the screen positions of the centre and rim point.
+/// The width of the dashed line from a circle's centre to its rim point.
+const RADIUS_LINE_WIDTH: f32 = 1.0;
+
+/// Draws `circle` in its fill and line styles, a thin dashed line from its centre to its rim
+/// point with the radius written beside its middle (when there is a scale), and handles at
+/// the centre and rim point. Returns the screen position of the centre.
 fn paint_circle(
     painter: &egui::Painter,
     transform: DocumentTransform,
-    scale: Option<Scale>,
+    calibration: &Calibration,
     circle: &Circle,
-) -> (Pos2, Pos2) {
+) -> Pos2 {
     let center = transform.image_to_screen(circle.center());
     let rim = transform.image_to_screen(circle.rim());
     let points = circle.outline_with(circle_segments(center.distance(rim)));
@@ -1102,7 +1106,7 @@ fn paint_circle(
     paint_fill(
         painter,
         transform,
-        scale,
+        calibration.scale().ok(),
         fill,
         fill.drawn_color(line.color),
         &points,
@@ -1110,13 +1114,23 @@ fn paint_circle(
     );
     paint_line(painter, line, &on_screen, true);
     let color = to_color32(line.color);
+    painter.extend(Shape::dashed_line(
+        &[center, rim],
+        Stroke::new(RADIUS_LINE_WIDTH, color),
+        DASH_LENGTH,
+        DASH_GAP,
+    ));
+    if let Ok(radius) = circle.radius_length(calibration) {
+        let text = format!("r {} {}", format_length(radius), circle.unit());
+        paint_line_label(painter, center, rim, text, color);
+    }
     paint_point_handle(painter, center, color);
     paint_point_handle(painter, rim, color);
-    (center, rim)
+    center
 }
 
-/// Draws every circle with its number, area and radius written at its centre, in its line
-/// colour. Without a scale only the number is written.
+/// Draws every circle with its number and area written at its centre, in its line colour.
+/// Without a scale only the number is written.
 fn paint_circles(
     painter: &egui::Painter,
     transform: DocumentTransform,
@@ -1124,28 +1138,25 @@ fn paint_circles(
     selection: &Selection,
 ) {
     let calibration = document.calibration();
-    let scale = calibration.scale().ok();
     for (index, stored) in document.circles().iter().enumerate() {
         let circle = selection.displayed_circle(stored.id(), stored);
-        let (center, _) = paint_circle(painter, transform, scale, &circle);
-        let label = match (circle.area(calibration), circle.radius_length(calibration)) {
-            (Ok(area), Ok(radius)) => format!(
-                "{}: {} {} (r {} {})",
+        let center = paint_circle(painter, transform, calibration, &circle);
+        let label = match circle.area(calibration) {
+            Ok(area) => format!(
+                "{}: {} {}",
                 index + 1,
                 format_length(area),
                 circle.unit().area_symbol(),
-                format_length(radius),
-                circle.unit()
             ),
-            _ => (index + 1).to_string(),
+            Err(_) => (index + 1).to_string(),
         };
         paint_label(painter, center, label, to_color32(circle.line().color));
     }
 }
 
 /// Draws the centre of a circle being placed and, while the pointer is over the canvas, the
-/// circle through the pointer with a dashed radius line to it, labelled with the radius, and
-/// the area written at the centre.
+/// circle through the pointer, drawn as a finished one is with its rim point at the pointer,
+/// and its area written at the centre.
 fn paint_pending_circle(
     painter: &egui::Painter,
     transform: DocumentTransform,
@@ -1160,22 +1171,10 @@ fn paint_pending_circle(
     let unit = calibration.unit();
     let color = to_color32(tool.settings.style(unit).line.color);
     let center_on_screen = transform.image_to_screen(center);
-    let preview = pointer.and_then(|pointer| {
-        let circle = tool.preview(transform.screen_to_image(pointer), unit)?;
-        Some((pointer, circle))
-    });
-    if let Some((pointer, circle)) = preview {
-        paint_circle(painter, transform, calibration.scale().ok(), &circle);
-        painter.extend(Shape::dashed_line(
-            &[center_on_screen, pointer],
-            Stroke::new(PENDING_LINE_WIDTH, color),
-            DASH_LENGTH,
-            DASH_GAP,
-        ));
-        if let Ok(radius) = circle.radius_length(calibration) {
-            let text = format!("r {} {}", format_length(radius), circle.unit());
-            paint_line_label(painter, center_on_screen, pointer, text, color);
-        }
+    let preview =
+        pointer.and_then(|pointer| tool.preview(transform.screen_to_image(pointer), unit));
+    if let Some(circle) = preview {
+        paint_circle(painter, transform, calibration, &circle);
         if let Ok(area) = circle.area(calibration) {
             let text = format!("{} {}", format_length(area), circle.unit().area_symbol());
             paint_label(painter, center_on_screen, text, color);
@@ -2233,7 +2232,13 @@ mod tests {
         // 12 across and 16 down: 20 from the centre.
         harness.click(Pos2::new(412.0, 296.0));
 
-        assert_eq!(harness.actions, [Action::AddCircle(test_circle())]);
+        let expected = Circle::through(
+            Point::new(100.0, 30.0),
+            Point::new(112.0, 46.0),
+            LengthUnit::Centimetre,
+        )
+        .unwrap();
+        assert_eq!(harness.actions, [Action::AddCircle(expected)]);
         assert_eq!(harness.view.circle_tool.pending_center(), None);
     }
 
@@ -2247,18 +2252,22 @@ mod tests {
     }
 
     #[test]
-    fn dragging_the_rim_point_of_the_active_circle_changes_its_radius() {
+    fn dragging_the_rim_point_of_the_active_circle_moves_it_round_and_changes_the_radius() {
         let mut harness = Harness::new(ToolMode::Pan);
         harness.select_new_circle();
         let rim = harness.circle_point_on_screen(1);
+        // From 45° down to the right to straight below the centre, 30 away.
+        let to = Pos2::new(400.0, 310.0);
 
-        // Straight out from the centre, 45° down to the right.
-        harness.drag(PointerButton::Primary, rim, Vec2::new(10.0, 10.0));
+        harness.drag(PointerButton::Primary, rim, to - rim);
 
-        let [Action::ResizeCircle { index: 0, radius }] = harness.actions[..] else {
-            panic!("expected a resize, got {:?}", harness.actions);
+        let [Action::MoveCircleRim { index: 0, to }] = harness.actions[..] else {
+            panic!("expected a rim move, got {:?}", harness.actions);
         };
-        assert!((radius - (20.0 + 200f64.sqrt())).abs() < 1e-3, "{radius}");
+        assert!(
+            (to.x - 100.0).abs() < 1e-3 && (to.y - 60.0).abs() < 1e-3,
+            "{to:?}"
+        );
     }
 
     #[test]

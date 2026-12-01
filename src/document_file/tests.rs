@@ -64,6 +64,10 @@ fn rich_document() -> Document {
         },
         // A circle reaching past the document's edge, which is allowed.
         Action::AddCircle(Circle::new(Point::new(20.5, 30.0), 45.25, LengthUnit::Metre).unwrap()),
+        Action::MoveCircleRim {
+            index: 0,
+            to: Point::new(2.0, 99.5),
+        },
         Action::SetStyle {
             target: StyleTarget::Circle(0),
             edit: StyleEdit::FillStyle(FillStyle::Lines, 30.0),
@@ -1239,6 +1243,7 @@ const VERSION_10_SAMPLE: &str = r#"V10((
         id: 4,
         center: (x: 30.0, y: 40.0),
         radius: 12.5,
+        rim_angle: 300.0,
         unit: Metre,
         line_style: Dashed,
         line_color: (r: 1, g: 2, b: 3),
@@ -1265,6 +1270,7 @@ fn version_10_files_load_with_their_circles() {
     };
     assert_eq!(circle.center(), Point::new(30.0, 40.0));
     assert_eq!(circle.radius(), 12.5);
+    assert_eq!(circle.rim_angle(), 300.0);
     assert_eq!(circle.unit(), LengthUnit::Metre);
     let line = circle.line();
     assert_eq!(line.style, LineStyle::Dashed);
@@ -1277,6 +1283,19 @@ fn version_10_files_load_with_their_circles() {
     assert_eq!(fill.unit, LengthUnit::Centimetre);
     assert_eq!(fill.angle, 45.0);
     assert_eq!(document.newest_object(), Some(circle.id()));
+}
+
+#[test]
+fn a_version_10_circle_without_a_rim_angle_has_its_rim_point_at_45_degrees() {
+    let text = VERSION_10_SAMPLE.replacen("        rim_angle: 300.0,\n", "", 1);
+    assert!(!text.contains("rim_angle"));
+
+    let document = DocumentFile::from_ron(&text)
+        .unwrap()
+        .to_document()
+        .unwrap();
+
+    assert_eq!(document.circles()[0].rim_angle(), 45.0);
 }
 
 #[test]
@@ -1306,6 +1325,11 @@ fn invalid_circles_are_rejected() {
             "radius: 12.5",
             "radius: -1.0",
             InvalidDocument::NotPositive(-1.0),
+        ),
+        (
+            "rim_angle: 300.0",
+            "rim_angle: 360.0",
+            InvalidDocument::BadRimAngle(360.0),
         ),
         ("id: 4", "id: 5", InvalidDocument::BadObjectId(5)),
         ("id: 4", "id: 0", InvalidDocument::BadObjectId(0)),

@@ -168,6 +168,9 @@ pub enum Action {
     AddCircle(Circle),
     /// Moves a circle so that its centre is at `center`, keeping its radius.
     MoveCircle { index: usize, center: Point },
+    /// Moves a circle's rim point to `to`, keeping its centre: the radius becomes the distance
+    /// to `to`, and the rim point is drawn in that direction. `to` may be outside the document.
+    MoveCircleRim { index: usize, to: Point },
     /// Changes a circle's radius, in image pixels, keeping its centre.
     ResizeCircle { index: usize, radius: f64 },
     /// Changes the unit a circle's radius and area are reported in.
@@ -603,6 +606,14 @@ impl Action {
                 ensure_inside(document, *center)?;
                 circle_mut(document, *index)?.set_center(*center);
             }
+            Action::MoveCircleRim { index, to } => {
+                let circle = circle_mut(document, *index)?;
+                let radius = (to.x - circle.center().x).hypot(to.y - circle.center().y);
+                if !circle::is_valid_radius(radius) {
+                    return Err(ActionError::InvalidRadius(radius));
+                }
+                *circle = circle.with_rim(*to);
+            }
             Action::ResizeCircle { index, radius } => {
                 if !circle::is_valid_radius(*radius) {
                     return Err(ActionError::InvalidRadius(*radius));
@@ -914,6 +925,9 @@ impl fmt::Display for Action {
             Action::AddCircle(circle) => tr!("action-add-circle", { center: circle.center() }),
             Action::MoveCircle { index, center } => {
                 tr!("action-move-circle", { number: index + 1, to: center })
+            }
+            Action::MoveCircleRim { index, to } => {
+                tr!("action-move-circle-rim", { number: index + 1, to: to })
             }
             Action::ResizeCircle { index, .. } => {
                 tr!("action-resize-circle", { number: index + 1 })

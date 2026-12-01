@@ -227,6 +227,8 @@ pub enum InvalidDocument {
     NotPositive(f64),
     BadOpacity(f32),
     BadFillAngle(f64),
+    /// A circle's rim point angle outside [0, 360).
+    BadRimAngle(f64),
     /// A view rotation outside [0, 360).
     BadRotation(f64),
     /// Zero, duplicated, or not below the stored next object id.
@@ -251,6 +253,7 @@ impl fmt::Display for InvalidDocument {
             Self::NotPositive(value) => tr!("error-document-not-positive", { value: value }),
             Self::BadOpacity(value) => tr!("error-document-opacity", { value: value }),
             Self::BadFillAngle(value) => tr!("error-document-fill-angle", { value: value }),
+            Self::BadRimAngle(value) => tr!("error-document-rim-angle", { value: value }),
             Self::BadRotation(value) => tr!("error-document-rotation", { value: value }),
             Self::BadObjectId(id) => tr!("error-document-object-id", { id: id }),
         })
