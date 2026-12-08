@@ -24,8 +24,8 @@ places the next point of a new route, as Measure area does (`AREA-2`):
 - A primary drag does nothing, unless it starts on one of the active object's points or
   resize handles, or inside its selection box (`OBJ-9`, `OBJ-15`, `OBJ-16`). In particular,
   it does not pan.
-- The points are discarded when the user presses Escape or leaves Measure route mode
-  (`SHELL-10a`).
+- The points are discarded when the user presses Escape, right-clicks the canvas or leaves
+  Measure route mode (`SHELL-10a`, `SHELL-10d`).
 - A click on the **first** point places the next point there, like a click anywhere else. It
   does not finish or close the route.
 

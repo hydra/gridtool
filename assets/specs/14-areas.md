@@ -22,8 +22,8 @@ places the next point of a new outline:
   (`AREA-3`, `AREA-4`).
 - A primary drag does nothing, unless it starts on one of the active object's points or
   resize handles, or inside its selection box (`OBJ-9`, `OBJ-15`, `OBJ-16`). In particular, it does not pan.
-- The points are discarded when the user presses Escape or leaves Measure area mode
-  (`SHELL-10a`).
+- The points are discarded when the user presses Escape, right-clicks the canvas or leaves
+  Measure area mode (`SHELL-10a`, `SHELL-10d`).
 
 **AREA-3 — Removing the last point.** At any time before the outline is finished:
 - Pressing **Backspace** removes the most recently placed point (`SHELL-10b`).

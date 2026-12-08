@@ -134,7 +134,11 @@ pub fn show(
     } else {
         None
     };
-    // In every mode the secondary button pans. Done after the tool so its cursor wins.
+    // In every mode a secondary click abandons the new object being placed, and a secondary
+    // drag pans. Done after the tool so its cursor wins.
+    if active && response.clicked_by(PointerButton::Secondary) {
+        view.cancel_new_object();
+    }
     drag_pan(ui, &response, &mut view.viewport, PointerButton::Secondary);
 
     let transform = view.viewport.transform(view_center, document_size);
@@ -1480,9 +1484,17 @@ mod tests {
         }
 
         fn click(&mut self, at: Pos2) {
+            self.click_with(PointerButton::Primary, at);
+        }
+
+        fn right_click(&mut self, at: Pos2) {
+            self.click_with(PointerButton::Secondary, at);
+        }
+
+        fn click_with(&mut self, button: PointerButton, at: Pos2) {
             let press = |pressed| Event::PointerButton {
                 pos: at,
-                button: PointerButton::Primary,
+                button,
                 pressed,
                 modifiers: Modifiers::NONE,
             };
@@ -1696,6 +1708,45 @@ mod tests {
             assert_eq!(harness.pan(), DRAG_BY, "{mode:?} should pan");
             assert!(harness.actions.is_empty(), "{mode:?} should not edit");
         }
+    }
+
+    #[test]
+    fn right_click_abandons_the_new_object_being_placed_in_every_mode() {
+        let placing = |harness: &Harness| {
+            harness.view.is_placing_new_object()
+                || !harness
+                    .view
+                    .scale_tool
+                    .points(harness.document.calibration())
+                    .is_empty()
+        };
+        for mode in ToolMode::ALL {
+            let mut harness = Harness::new(mode);
+            harness.click(TRIANGLE_ON_SCREEN[0]);
+            let places_objects = !matches!(
+                mode,
+                ToolMode::Pan | ToolMode::Rotate | ToolMode::Grid | ToolMode::Origin
+            );
+            assert_eq!(placing(&harness), places_objects, "{mode:?}");
+
+            harness.right_click(TRIANGLE_ON_SCREEN[1]);
+
+            assert!(!placing(&harness), "{mode:?}");
+            assert_eq!(harness.pan(), Vec2::ZERO, "{mode:?} should not pan");
+        }
+    }
+
+    #[test]
+    fn right_click_commits_nothing_and_placing_starts_afresh() {
+        let mut harness = Harness::new(ToolMode::Area);
+        harness.click(TRIANGLE_ON_SCREEN[0]);
+        harness.click(TRIANGLE_ON_SCREEN[1]);
+        harness.right_click(EMPTY_SPOT);
+
+        harness.click(TRIANGLE_ON_SCREEN[2]);
+
+        assert!(harness.actions.is_empty());
+        assert_eq!(harness.view.area_tool.outline.points().len(), 1);
     }
 
     #[test]

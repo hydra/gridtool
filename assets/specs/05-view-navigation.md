@@ -127,6 +127,8 @@ arrow itself keeps its fixed length.
 - In **every** tool mode, dragging on the canvas with the **secondary** (right) mouse
   button pans the view by the pointer's movement, exactly as in `VIEW-11`.
 - The cursor is a grabbing hand while right-dragging.
+- A right-*click* (no drag) does not pan; it abandons the new object being placed
+  (`SHELL-10d`).
 - A right-drag never triggers a tool action, even when it starts on a calibration point,
   a point, resize handle or selection box of the active object, or the rotate arrow. It is never
   recorded in the history.

@@ -177,6 +177,22 @@ edits the text).
 leaving it open (`DRAW-5`), or the route being placed (`ROUTE-4`). Like Escape, it does nothing while a dialog is open or while a
 widget such as a text field has keyboard focus.
 
+**SHELL-10d — Right-click cancels a new object.** In every tool mode, a click of the
+**secondary** (right) mouse button on the active document's canvas abandons the new object the
+tool is part-way through placing, without committing an action or changing the document:
+- the pending scale points while placing (`SCALE-4`), and any scale point drag
+- the pending start point of a measurement (`MEAS-5`)
+- the pending centre of a circle (`CIRCLE-2`)
+- the points placed so far for a new area (`AREA-2`), drawn shape (`DRAW-2`) or route
+  (`ROUTE-2`)
+
+It changes neither the tool mode nor the active object, and does not affect a drag of the
+active object, a view rotation being chosen, or anything else `SHELL-10a` cancels. The Grid
+and Origin tools add their object with a single click, so a right-click has nothing to cancel
+in them. A right-click is a press and release without moving far enough to start a drag; a
+secondary-button drag pans instead (`VIEW-11a`) and cancels nothing. A right-click on a
+document that is not active does nothing.
+
 ## Panels
 
 **SHELL-11.** **Withdrawn.** The side panel is replaced by the panels of the workspace (`WORK`).
@@ -257,3 +273,8 @@ If another dialog needs to ask something while it is open (`FILE-11`), that dial
     focused text field is not. Enter with nothing focused is read as "finish"; Enter in a
     focused text field is not.
   - Cancelling stops a rotate-handle drag.
+- Right-click cancelling (`SHELL-10d`):
+  - In every tool mode, a right-click on the active document's canvas after placing the first
+    point of a new scale line, measurement, area, drawn line, route or circle drops it,
+    commits nothing and does not pan; the next primary click starts a new object.
+  - A right-drag still pans and does not cancel.

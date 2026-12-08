@@ -93,9 +93,9 @@ no action is committed.
   of the document's point set, if there is one.
 - Pending points and any drag in progress are discarded.
 
-**SCALE-10a — Cancelling.** Pressing Escape, or switching to another tool mode, discards
-any pending points and cancels any point drag in progress, without committing an action
-(`SHELL-10a`).
+**SCALE-10a — Cancelling.** Pressing Escape, right-clicking the canvas, or switching to
+another tool mode, discards any pending points and cancels any point drag in progress,
+without committing an action (`SHELL-10a`, `SHELL-10d`).
 
 ## Drawing (Scale mode only)
 

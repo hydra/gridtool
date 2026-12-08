@@ -55,8 +55,8 @@ Additional rules:
 - Clicks outside the document are ignored.
 - The cursor is a crosshair while hovering over the canvas, except over the active
   object's selection box, points and resize handles (`OBJ-17`).
-- The pending start is discarded when the user presses Escape or leaves Measure mode
-  (`SHELL-10a`).
+- The pending start is discarded when the user presses Escape, right-clicks the canvas or
+  leaves Measure mode (`SHELL-10a`, `SHELL-10d`).
 - A primary drag in Measure mode does nothing, unless it starts on one of the active
   object's points or resize handles, or inside its selection box (`OBJ-9`, `OBJ-15`, `OBJ-16`). In particular, it does not pan.
 

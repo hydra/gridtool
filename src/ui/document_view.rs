@@ -104,15 +104,23 @@ impl DocumentView {
     /// pending scale, measurement, area or line points, a scale point drag, a drag of the
     /// active object, a rotate-handle drag, and a typed rotation. Used by Escape and when switching tool mode.
     pub fn cancel_tool(&mut self) {
+        self.cancel_new_object();
+        self.selection.cancel_drag();
+        self.is_dragging_rotate_handle = false;
+        self.is_editing_rotation = false;
+    }
+
+    /// Abandons the new object a tool is part-way through placing, without committing
+    /// anything: pending scale points (and any scale point drag), a measurement start, the
+    /// points of an area, line or route, and a circle's centre. Used by a right-click on the
+    /// canvas, and as part of [`Self::cancel_tool`].
+    pub fn cancel_new_object(&mut self) {
         self.scale_tool.cancel();
         self.measure_tool.cancel();
         self.area_tool.outline.cancel();
         self.line_tool.outline.cancel();
         self.route_tool.outline.cancel();
         self.circle_tool.cancel();
-        self.selection.cancel_drag();
-        self.is_dragging_rotate_handle = false;
-        self.is_editing_rotation = false;
     }
 
     /// Leaves the current tool for another: abandons what it was part-way through, and the

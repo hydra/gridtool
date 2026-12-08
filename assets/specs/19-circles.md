@@ -31,8 +31,8 @@ Additional rules:
 - A second click at exactly the pending centre is ignored, and the centre stays pending.
 - The cursor is a crosshair while hovering over the canvas, except over the active object's
   selection box, points and resize handles (`OBJ-17`).
-- The pending centre is discarded when the user presses Escape or leaves Measure circle mode
-  (`SHELL-10a`).
+- The pending centre is discarded when the user presses Escape, right-clicks the canvas or
+  leaves Measure circle mode (`SHELL-10a`, `SHELL-10d`).
 - A primary drag does nothing, unless it starts on one of the active object's points or
   resize handles, or inside its selection box (`OBJ-9`, `OBJ-15`, `OBJ-16`). In particular,
   it does not pan.

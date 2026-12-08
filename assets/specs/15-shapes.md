@@ -22,8 +22,8 @@ places the next point of a new shape, exactly as Measure area does (`AREA-2`):
 - Clicks outside the document are ignored, unless they land on a placed point.
 - A primary drag does nothing, unless it starts on one of the active object's points or
   resize handles, or inside its selection box (`OBJ-9`, `OBJ-15`, `OBJ-16`). In particular, it does not pan.
-- The points are discarded when the user presses Escape or leaves Draw line mode
-  (`SHELL-10a`).
+- The points are discarded when the user presses Escape, right-clicks the canvas or leaves
+  Draw line mode (`SHELL-10a`, `SHELL-10d`).
 
 **DRAW-3 — Removing the last point.** At any time before the shape is finished:
 - Pressing **Backspace** removes the most recently placed point (`SHELL-10b`).
